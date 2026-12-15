@@ -1,3 +1,4 @@
+# Allow files with an extension (and traverse directories); ignore the rest.
 *
 !*.*
 !*/
@@ -5,32 +6,58 @@
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
+*$py.class
 
-# Python environments and tool caches (blog-filters)
+# Python environments and tool caches
 .venv/
+venv/
+env/
+.uv/
+.hatch/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.pyrefly_cache/
 *.egg-info/
+.eggs/
+
+# Distribution / build artifacts
+build/
+dist/
+*.so
+
+# Jupyter
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/*
 
 # Jupyter Book / MyST build output
 _build/
 
-### JupyterNotebooks ###
-# gitignore template for Jupyter Notebooks
+# Test / coverage
+.coverage
+.coverage.*
+htmlcov/
 
-.ipynb_checkpoints
-*/.ipynb_checkpoints/*
-
-# General
+# OS junk
 .DS_Store
+Thumbs.db
+desktop.ini
+Icon
+
+# macOS resource forks
 .AppleDouble
 .LSOverride
-
-# Thumbnails
 ._*
 
+# Editors
+.vscode/
+.workbuddy/
+.idea/
+*.swp
+*.lock
+!uv.lock
+
 # custom
-.workbuddy
 .probe
 .tmp
 articles

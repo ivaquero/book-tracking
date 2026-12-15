@@ -39,7 +39,6 @@ project:
     output_matplotlib_strings: remove
   toc:
     - file: README.md
-    - file: blog-filters/README.md
     - title: Filter Implementation
       children:
         - file: notebooks/filters-bayes.ipynb
