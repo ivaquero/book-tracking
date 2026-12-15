@@ -1,0 +1,139 @@
+name: deploy-book
+
+# Run this when the master or main branch changes. The Python toolkit lives in
+# blog-filters/, the notebooks and the MyST project live at the repository root.
+on:
+  push:
+    branches:
+      - master
+      - main
+
+# This job installs dependencies, builds the book, and pushes it to `gh-pages`
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: blog-filters
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Install lint tooling
+        run: |
+          pip install --upgrade pip
+          pip install ruff
+
+      - name: Ruff check
+        # TODO(phase-3): include notebooks once RNG/unpacked-variable cleanup lands
+        run: ruff check filters models plots simulators symbols tests
+
+      - name: Ruff format check
+        run: ruff format --check filters models plots simulators symbols tests
+
+  types:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: blog-filters
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Install package + type checker
+        # ty is pulled in by the `dev` extra, where it is pinned to one patch
+        # release. Do not `pip install ty` here: that silently floats to the
+        # newest 0.0.x, whose renamed rules fail the gate below.
+        run: |
+          pip install --upgrade pip
+          pip install -e ".[dev,sim]"
+
+      - name: ty check
+        # Every diagnostic is an error: the pyproject.toml [tool.ty.rules]
+        # block already promotes the interesting codes to error level, and we
+        # want the CI gate to fail on anything ty reports in strict mode.
+        run: ty check --error-on-warning filters models plots simulators symbols tests
+
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: blog-filters
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Install package + dev extras
+        run: |
+          pip install --upgrade pip
+          pip install -e ".[dev,sim]"
+
+      - name: Pytest regression suite
+        run: pytest -q
+
+  deploy-book:
+    needs: [lint, types, test]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: 3.14
+
+      # Install dependencies. `pyproject.toml` is the single source of truth:
+      # the `book` extra carries jupyter-book/jupyter-server/ipykernel, `sim`
+      # carries pandas/PyYAML. The editable install also puts filters/models/
+      # plots/simulators/symbols on sys.path for the notebooks.
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -e "blog-filters[book,sim]"
+
+      # Build the book (Jupyter Book 2 / MyST, configured by myst.yml).
+      #   --html     render the static site into _build/html
+      #   --execute  run every notebook once; this replaces the old
+      #              `execute_notebooks: auto` setting from _config.yml
+      # BASE_URL prefixes asset and navigation links with /<repo>/, which is
+      # what GitHub project pages are served from.
+      - name: Build the book
+        env:
+          BASE_URL: /${{ github.event.repository.name }}
+        run: |
+          jupyter-book build --html --execute
+          # Fail fast: a dry build would otherwise surface far downstream as
+          # "tar: _build/html: Cannot open" inside upload-pages-artifact.
+          if [ ! -f _build/html/index.html ]; then
+            echo "::error::jupyter-book produced no _build/html/index.html"
+            exit 1
+          fi
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      # Upload the book's HTML as an artifact
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: "./_build/html"
+
+      # Deploy the book's HTML to GitHub Pages
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

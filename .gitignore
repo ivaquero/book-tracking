@@ -4,6 +4,16 @@
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
+*.py[cod]
+
+# Python environments and tool caches (blog-filters)
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Jupyter Book / MyST build output
+_build/
 
 ### JupyterNotebooks ###
 # gitignore template for Jupyter Notebooks

@@ -1,0 +1,65 @@
+# Jupyter Book 2 / MyST project configuration for the repository root.
+#
+# The notebooks live in `notebooks/` and call the Python packages in
+# `blog-filters/`; the Typst notes in `*.typ` consume the figures exported to
+# `images/` from those notebook outputs. Build from the repository root:
+#   uv run --project blog-filters jupyter-book build --html --execute
+#   BASE_URL=/book-tracking uv run --project blog-filters jupyter-book build --html --execute
+version: 1
+
+project:
+  title: A Tutorial for Kalman Filters
+  authors:
+    # A mononym handle: MyST would otherwise try to split it into given/family
+    # names and emit a validation warning.
+    - name:
+        literal: ivaquero
+  copyright: "2023"
+  # Files/directories MyST must not treat as content. `_build` holds the
+  # execution cache and the rendered site; the rest are local-dev byproducts
+  # that Sphinx used to sweep up silently.
+  exclude:
+    - _build
+    - .venv
+    - .pytest_cache
+    - .ruff_cache
+    - .tmp
+    - .workbuddy
+    - blog-filters/.venv
+    - blog-filters/_build
+    - blog-filters/.pytest_cache
+    - blog-filters/.ruff_cache
+    - "**/__pycache__"
+    - "**.ipynb_checkpoints"
+    - Thumbs.db
+    - .DS_Store
+  settings:
+    # Cells that end on a matplotlib artist return "<matplotlib.legend.Legend
+    # at 0x...>" as text output; drop that noise instead of warning 18 times.
+    output_matplotlib_strings: remove
+  toc:
+    - file: README.md
+    - file: blog-filters/README.md
+    - title: Filter Implementation
+      children:
+        - file: notebooks/filters-bayes.ipynb
+        - file: notebooks/filters-kf-basic.ipynb
+        - file: notebooks/filters-kf-design.ipynb
+        - file: notebooks/filters-ghk.ipynb
+        - file: notebooks/filters-kf-plus.ipynb
+        - file: notebooks/filters-smoothers.ipynb
+        - file: notebooks/filters-pf.ipynb
+    - title: Real Scenario Simulation
+      children:
+        - file: notebooks/filters-maneuver.ipynb
+        - file: notebooks/filters-task-tracking.ipynb
+        - file: notebooks/filters-task-fusion.ipynb
+
+site:
+  template: book-theme
+  options:
+    logo: blog-filters/kalman.png
+    favicon: blog-filters/kalman.png
+    logo_text: Kalman Filters
+    # The book has a single author; a repeated byline on every page is noise.
+    hide_authors: true
