@@ -1,10 +1,10 @@
 # Jupyter Book 2 / MyST project configuration for the repository root.
 #
 # The notebooks live in `notebooks/` and call the Python packages in
-# `blog-filters/`; the Typst notes in `*.typ` consume the figures exported to
+# `code/`; the Typst notes in `*.typ` consume the figures exported to
 # `images/` from those notebook outputs. Build from the repository root:
-#   uv run --project blog-filters jupyter-book build --html --execute
-#   BASE_URL=/book-tracking uv run --project blog-filters jupyter-book build --html --execute
+#   uv run jupyter-book build --html --execute
+#   BASE_URL=/book-tracking uv run jupyter-book build --html --execute
 version: 1
 
 project:
@@ -25,10 +25,6 @@ project:
     - .ruff_cache
     - .tmp
     - .workbuddy
-    - blog-filters/.venv
-    - blog-filters/_build
-    - blog-filters/.pytest_cache
-    - blog-filters/.ruff_cache
     - "**/__pycache__"
     - "**.ipynb_checkpoints"
     - Thumbs.db
@@ -57,8 +53,8 @@ project:
 site:
   template: book-theme
   options:
-    logo: blog-filters/kalman.png
-    favicon: blog-filters/kalman.png
+    logo: kalman.png
+    favicon: kalman.png
     logo_text: Kalman Filters
     # The book has a single author; a repeated byline on every page is noise.
     hide_authors: true

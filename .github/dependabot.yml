@@ -9,7 +9,7 @@ updates:
   # pyproject.toml and regenerates uv.lock in the same PR. The `pip` ecosystem
   # would edit pyproject.toml alone and leave the lock stale.
   - package-ecosystem: uv
-    directory: '/blog-filters'
+    directory: '/'
     schedule:
       interval: monthly
     ignore:

@@ -16,8 +16,8 @@ cell and an existing PNG on disk) and never writes files.  Normal regeneration
 happens during notebook execution; the export mode below is a fallback for
 notebooks whose stored outputs already contain the PNG.
 
-    uv run --project blog-filters python blog-filters/scripts/sync_typ_figures.py
-    uv run --project blog-filters python blog-filters/scripts/sync_typ_figures.py --check
+    uv run python code/scripts/sync_typ_figures.py
+    uv run python code/scripts/sync_typ_figures.py --check
 """
 
 from __future__ import annotations

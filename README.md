@@ -12,7 +12,7 @@ The repository pairs two views of the same content:
 - **Typst notes** (`01-参数估计.typ` … `14-交互多模型.typ`,
   `A-雷达数据处理流程.typ`) — Chinese typeset chapters with embedded figures
   and bibliography (`lib/`).
-- **Jupyter Book + Python toolkit** (`notebooks/`, `blog-filters/`) — executable
+- **Jupyter Book + Python toolkit** (`notebooks/`, `code/`) — executable
   derivations and a reusable Kalman-family package (`filters`, `models`,
   `plots`, `simulators`, `symbols`).
 
@@ -40,7 +40,7 @@ slides/               Typst slides
 data/                 CSV data shared by the Typst notes and the notebooks
 images/               Figures included by the Typst chapters
 notebooks/            Tutorial notebooks (Jupyter Book pages)
-blog-filters/         Python toolkit (`filters`, `models`, `plots`, …)
+code/                 Python toolkit (`filters`, `models`, `plots`, …)
 myst.yml              Jupyter Book 2 / MyST configuration (repository root)
 ```
 
@@ -48,28 +48,28 @@ myst.yml              Jupyter Book 2 / MyST configuration (repository root)
 
 The toolkit targets **Python 3.14** and is managed with [uv](https://docs.astral.sh/uv/).
 All dependencies — runtime, `book`, `dev`, `sim` — are declared in
-`blog-filters/pyproject.toml` only; there is no `requirements.txt` to keep in
+`pyproject.toml` only; there is no `requirements.txt` to keep in
 sync. Run the commands from the repository root:
 
 ```bash
 # 1. Create the pinned environment (book tooling lives in the `book` extra)
-uv sync --project blog-filters --all-extras
+uv sync --all-extras
 
 # 2. Build the book with Jupyter Book 2 (MyST, configured by root myst.yml).
 #    `--html` renders the static site, `--execute` runs every notebook;
 #    outputs are cached in _build/execute.
-uv run --project blog-filters jupyter-book build --html --execute
+uv run jupyter-book build --html --execute
 
 # 3. Open the rendered HTML
 open _build/html/index.html      # Windows: start _build/html/index.html
 
 # 4. Export the notebook figures used by the Typst notes (see below)
-uv run --project blog-filters python blog-filters/scripts/sync_typ_figures.py
+uv run python code/scripts/sync_typ_figures.py
 
 # 5. Run the regression suite and linters
-uv run --project blog-filters pytest
-uv run --project blog-filters ruff check
-uv run --project blog-filters ty check --error-on-warning
+uv run pytest
+uv run ruff check code
+uv run ty check --error-on-warning code
 ```
 
 Continuous integration mirrors the local workflow — `ruff check`, `ruff format
@@ -133,10 +133,10 @@ names match the corresponding `.typ` chapter include
 ```bash
 # Validate that every image referenced by a .typ file has a notebook source
 # and an existing PNG on disk (never writes files).
-uv run --project blog-filters python blog-filters/scripts/sync_typ_figures.py --check
+uv run python code/scripts/sync_typ_figures.py --check
 
 # Fallback: re-export the PNGs from the notebooks' stored cell outputs.
-uv run --project blog-filters python blog-filters/scripts/sync_typ_figures.py
+uv run python code/scripts/sync_typ_figures.py
 ```
 
 The check reports every referenced figure (`37` at the time of writing). A
@@ -264,7 +264,7 @@ it. That shows up in three places.
   at the call site to pin reproducibility bit-for-bit.
 
 Every module is a plain Python package (no `sys.path` hacks) so you can
-`uv sync --project blog-filters` or `pip install -e blog-filters` and import
+`uv sync` or `pip install -e .` and import
 from anywhere.
 
 ## TODO

@@ -1,7 +1,7 @@
 name: deploy-book
 
 # Run this when the master or main branch changes. The Python toolkit lives in
-# blog-filters/, the notebooks and the MyST project live at the repository root.
+# code/, the notebooks and the MyST project live at the repository root.
 on:
   push:
     branches:
@@ -12,9 +12,6 @@ on:
 jobs:
   lint:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: blog-filters
     steps:
       - uses: actions/checkout@v7
 
@@ -30,16 +27,13 @@ jobs:
 
       - name: Ruff check
         # TODO(phase-3): include notebooks once RNG/unpacked-variable cleanup lands
-        run: ruff check filters models plots simulators symbols tests
+        run: ruff check code/filters code/models code/plots code/simulators code/symbols code/tests
 
       - name: Ruff format check
-        run: ruff format --check filters models plots simulators symbols tests
+        run: ruff format --check code/filters code/models code/plots code/simulators code/symbols code/tests
 
   types:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: blog-filters
     steps:
       - uses: actions/checkout@v7
 
@@ -60,13 +54,10 @@ jobs:
         # Every diagnostic is an error: the pyproject.toml [tool.ty.rules]
         # block already promotes the interesting codes to error level, and we
         # want the CI gate to fail on anything ty reports in strict mode.
-        run: ty check --error-on-warning filters models plots simulators symbols tests
+        run: ty check --error-on-warning code/filters code/models code/plots code/simulators code/symbols code/tests
 
   test:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: blog-filters
     steps:
       - uses: actions/checkout@v7
 
@@ -104,7 +95,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install --upgrade pip
-          pip install -e "blog-filters[book,sim]"
+          pip install -e ".[book,sim]"
 
       # Build the book (Jupyter Book 2 / MyST, configured by myst.yml).
       #   --html     render the static site into _build/html

@@ -31,19 +31,19 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["filters", "models", "plots", "simulators", "symbols", "shared.py"]
+packages = ["code/filters", "code/models", "code/plots", "code/simulators", "code/symbols", "code/shared.py"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"filters/py.typed" = "filters/py.typed"
-"models/py.typed" = "models/py.typed"
-"plots/py.typed" = "plots/py.typed"
-"simulators/py.typed" = "simulators/py.typed"
-"symbols/py.typed" = "symbols/py.typed"
+"code/filters/py.typed" = "filters/py.typed"
+"code/models/py.typed" = "models/py.typed"
+"code/plots/py.typed" = "plots/py.typed"
+"code/simulators/py.typed" = "simulators/py.typed"
+"code/symbols/py.typed" = "symbols/py.typed"
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers"
-pythonpath = ["."]
-testpaths = ["tests"]
+pythonpath = ["code"]
+testpaths = ["code/tests"]
 
 [tool.ruff]
 fix = true
@@ -116,15 +116,15 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"filters/*" = [
+"code/filters/*" = [
   "ANN",
 ]
-"filters/_typing.py" = ["ANN401"]
-"filters/kalman.py" = ["ANN401"]
-"plots/*" = ["ANN"]
-"simulators/*" = ["ANN"]
-"symbols/*" = ["ANN"]
-"tests/*" = [
+"code/filters/_typing.py" = ["ANN401"]
+"code/filters/kalman.py" = ["ANN401"]
+"code/plots/*" = ["ANN"]
+"code/simulators/*" = ["ANN"]
+"code/symbols/*" = ["ANN"]
+"code/tests/*" = [
   "ANN",
   "ARG",
   "S101",
@@ -133,7 +133,7 @@ ignore = [
   "B008",
   "DTZ",
 ]
-"scripts/*" = ["ANN", "ARG", "INP", "S"]
+"code/scripts/*" = ["ANN", "ARG", "INP", "S"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"
