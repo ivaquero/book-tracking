@@ -16,8 +16,8 @@ cell and an existing PNG on disk) and never writes files.  Normal regeneration
 happens during notebook execution; the export mode below is a fallback for
 notebooks whose stored outputs already contain the PNG.
 
-    uv run python code/scripts/sync_typ_figures.py
-    uv run python code/scripts/sync_typ_figures.py --check
+    uv run python scripts/sync_typ_figures.py
+    uv run python scripts/sync_typ_figures.py --check
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ import re
 import sys
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOK_DIR = REPO_ROOT / "notebooks"
 IMAGE_DIR = REPO_ROOT / "images"
 

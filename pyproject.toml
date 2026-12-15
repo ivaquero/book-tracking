@@ -133,7 +133,7 @@ ignore = [
   "B008",
   "DTZ",
 ]
-"code/scripts/*" = ["ANN", "ARG", "INP", "S"]
+"scripts/*" = ["ANN", "ARG", "INP", "S"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"

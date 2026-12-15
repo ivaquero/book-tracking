@@ -7,29 +7,14 @@ A collection of reproducible notes, notebooks and code on target tracking.
 The material is a beginner-friendly tutorial on Kalman-family filters,
 reorganized from Richard Labbe's
 [Kalman-and-Bayesian-Filters-in-Python](https://github.com/rlabbe/Kalman-and-Bayesian-Filters-in-Python).
-The repository pairs two views of the same content:
 
-- **Typst notes** (`01-参数估计.typ` … `14-交互多模型.typ`,
-  `A-雷达数据处理流程.typ`) — Chinese typeset chapters with embedded figures
-  and bibliography (`lib/`).
-- **Jupyter Book + Python toolkit** (`notebooks/`, `code/`) — executable
-  derivations and a reusable Kalman-family package (`filters`, `models`,
-  `plots`, `simulators`, `symbols`).
-
-## Read the book online
-
-<https://ivaquero.github.io/book-tracking/>
-
-## Filters
-
-- α-β Filter (g-h Filter)
-- α-β-γ Filter (g-h-k Filter)
-- Kalman Filter (KF)
-- Unscented Kalman Filter (UKF)
-- Extended Kalman Filter (EKF)
-- Ensemble Kalman Filter (EnKF)
-- Particle Filter (PF)
-- Interacting Multiple Model (IMM)
+The reader-facing introduction is [`index.md`](index.md), which is the
+homepage of the [online book](https://ivaquero.github.io/book-tracking/).
+This file documents the repository itself: the two source views are the
+**Typst notes** (`01-参数估计.typ` … `14-交互多模型.typ`,
+`A-雷达数据处理流程.typ`, Chinese typeset chapters in `lib/`) and the
+**Jupyter Book + Python toolkit** (`notebooks/`, `code/` — executable
+derivations calling `filters`, `models`, `plots`, `simulators`, `symbols`).
 
 ## Repository layout
 
@@ -41,6 +26,7 @@ data/                 CSV data shared by the Typst notes and the notebooks
 images/               Figures included by the Typst chapters
 notebooks/            Tutorial notebooks (Jupyter Book pages)
 code/                 Python toolkit (`filters`, `models`, `plots`, …)
+scripts/              Figure export / verification scripts
 myst.yml              Jupyter Book 2 / MyST configuration (repository root)
 ```
 
@@ -64,12 +50,12 @@ uv run jupyter-book build --html --execute
 open _build/html/index.html      # Windows: start _build/html/index.html
 
 # 4. Export the notebook figures used by the Typst notes (see below)
-uv run python code/scripts/sync_typ_figures.py
+uv run python scripts/sync_typ_figures.py
 
 # 5. Run the regression suite and linters
 uv run pytest
-uv run ruff check code
-uv run ty check --error-on-warning code
+uv run ruff check code scripts
+uv run ty check --error-on-warning code scripts
 ```
 
 Continuous integration mirrors the local workflow — `ruff check`, `ruff format
@@ -133,10 +119,10 @@ names match the corresponding `.typ` chapter include
 ```bash
 # Validate that every image referenced by a .typ file has a notebook source
 # and an existing PNG on disk (never writes files).
-uv run python code/scripts/sync_typ_figures.py --check
+uv run python scripts/sync_typ_figures.py --check
 
 # Fallback: re-export the PNGs from the notebooks' stored cell outputs.
-uv run python code/scripts/sync_typ_figures.py
+uv run python scripts/sync_typ_figures.py
 ```
 
 The check reports every referenced figure (`37` at the time of writing). A

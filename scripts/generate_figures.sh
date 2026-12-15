@@ -11,11 +11,11 @@
 # The Typst chapters (`*.typ`) include figures from `images/`; executing the
 # notebooks writes them through `plots.figures.save_figure`. Verify coverage
 # afterwards with:
-#   uv run python code/scripts/sync_typ_figures.py --check
+#   uv run python scripts/sync_typ_figures.py --check
 #
 # Usage:
-#   ./code/scripts/generate_figures.sh              # execute everything, build the site
-#   ./code/scripts/generate_figures.sh --clean      # drop the execution cache first
+#   ./scripts/generate_figures.sh              # execute everything, build the site
+#   ./scripts/generate_figures.sh --clean      # drop the execution cache first
 #
 # Requires the `book` + `sim` extras from pyproject.toml
 # (jupyter-book>=2, jupyter-server, ipykernel, pandas, PyYAML). Install with:
@@ -23,7 +23,7 @@
 
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 if command -v uv >/dev/null 2>&1 && [[ -f "$ROOT/pyproject.toml" ]]; then
@@ -49,4 +49,4 @@ echo "[generate_figures] building site with notebook execution from $ROOT"
 "${JUPYTER_BOOK[@]}" build --html --execute
 
 echo "[generate_figures] done. Open _build/html/index.html to review."
-echo "[generate_figures] verify typst figures: uv run python code/scripts/sync_typ_figures.py --check"
+echo "[generate_figures] verify typst figures: uv run python scripts/sync_typ_figures.py --check"

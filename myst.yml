@@ -34,7 +34,7 @@ project:
     # at 0x...>" as text output; drop that noise instead of warning 18 times.
     output_matplotlib_strings: remove
   toc:
-    - file: README.md
+    - file: index.md
     - title: Filter Implementation
       children:
         - file: notebooks/filters-bayes.ipynb
