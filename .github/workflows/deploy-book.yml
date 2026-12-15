@@ -118,9 +118,14 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v6
 
-      # Upload the book's HTML as an artifact
+      # Upload the book's HTML as an artifact.
+      # Pinned to v4 on purpose: upload-pages-artifact@v5 delegates to
+      # upload-artifact@v7, whose artifact service cannot be listed by
+      # deploy-pages@v5 ("Found 0 artifact(s)"). v4 uses upload-artifact@v4,
+      # which deploy-pages@v5 still understands. Revisit once deploy-pages
+      # ships a matching @actions/artifact client.
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@v4
         with:
           path: "./_build/html"
 
