@@ -72,12 +72,12 @@ class ParticleFilter:
         return neff(self.weights)
 
     def resample(self):
-        """Draw ``N`` ancestor indices in one vectorised pass.
+        """Resample particles with multinomial sampling and reset weights.
 
-        The old Python loop called ``rng.random()`` and ``searchsorted`` N
-        times (~8 ms at N=5000); batching both calls cuts that to ~0.4 ms.
-        Clamping the final CDF bin avoids an out-of-range index from
-        floating-point drift.
+        Delegates to :func:`filters.resamplers.multinomial_resample`, which
+        clamps the cumulative distribution at 1.0 and draws each ancestor
+        independently. Call the resamplers module directly for systematic,
+        stratified or residual schemes.
         """
 
         indexes = multinomial_resample(self.weights, rng=self.rng)

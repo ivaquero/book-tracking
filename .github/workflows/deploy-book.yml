@@ -21,16 +21,18 @@ jobs:
           python-version: '3.14'
 
       - name: Install lint tooling
+        # ruff is pinned in the `dev` extra, like ty, so a new release cannot
+        # silently change lint or format results.
         run: |
           pip install --upgrade pip
-          pip install ruff
+          pip install -e ".[dev]"
 
       - name: Ruff check
         # TODO(phase-3): include notebooks once RNG/unpacked-variable cleanup lands
-        run: ruff check code/filters code/models code/plots code/simulators code/symbols code/tests scripts
+        run: ruff check code scripts
 
       - name: Ruff format check
-        run: ruff format --check code/filters code/models code/plots code/simulators code/symbols code/tests scripts
+        run: ruff format --check code scripts
 
   types:
     runs-on: ubuntu-latest
@@ -54,7 +56,7 @@ jobs:
         # Every diagnostic is an error: the pyproject.toml [tool.ty.rules]
         # block already promotes the interesting codes to error level, and we
         # want the CI gate to fail on anything ty reports in strict mode.
-        run: ty check --error-on-warning code/filters code/models code/plots code/simulators code/symbols code/tests scripts
+        run: ty check --error-on-warning code scripts
 
   test:
     runs-on: ubuntu-latest

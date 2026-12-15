@@ -301,8 +301,8 @@ class ExtendedKalmanFilter:
 
         Parameters
         ----------
-        z : np.ndarray
-           measurement for this step.
+        z : np.ndarray or None
+           measurement for this step; ``None`` for a missing measurement.
         HJac : function, optional
            function which computes the Jacobian of the H matrix. Takes state variable (self.x) as input, returns H.
            Defaults to the attached model's ``jacobian_h``.
@@ -322,7 +322,8 @@ class ExtendedKalmanFilter:
             self.z = np.array([[None] * self.dim_z]).T
             self._log_likelihood = math.log(sys.float_info.min)
             self._likelihood = sys.float_info.min
-            self._mahalanobis = None
+            # No innovation: do not let a later access recompute from stale y/S.
+            self._mahalanobis = 0.0
             self.x_post = self.x.copy()
             self.P_post = self.P.copy()
             return

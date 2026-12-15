@@ -18,7 +18,7 @@ book = [
   "ipykernel>=7",
 ]
 dev = [
-  "ruff>=0.17",
+  "ruff==0.17.7",
   "pytest>=9.2",
   "ty==1.4.0",
 ]

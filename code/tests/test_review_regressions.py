@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import sys
 
 import numpy as np
@@ -138,6 +139,26 @@ def test_kfsaver_mapping_and_attributes_stay_in_sync():
     assert saver.x.shape == np.asarray(saver["x"]).shape
     assert np.array_equal(saver.x, np.asarray(saver["x"]))
 
+    kf.predict()
+    kf.update(3.0)
+    saver.save()
+    saver.to_array(flatten=True)
+
+    assert len(saver) == 3
+    assert saver.x.shape == (3, 2)
+    assert np.array_equal(saver.x, np.asarray(saver["x"]))
+
+
+def test_kalman_hypothetical_log_likelihood_uses_shared_floor():
+    kf = _bank_member(0.1, 0.5)
+    kf.predict()
+
+    assert kf.log_likelihood_of(1.0) == math.log(sys.float_info.min)
+
+    kf.update(1.0)
+
+    assert np.isfinite(kf.log_likelihood_of(1.0))
+
 
 def test_missing_measurement_floors_likelihood_consistently():
     kf = _bank_member(0.1, 0.5)
@@ -167,6 +188,7 @@ def test_missing_measurement_floors_likelihood_consistently():
 
     for filt in (kf, ekf, ukf, ckf):
         assert filt.likelihood == sys.float_info.min
+        assert filt.mahalanobis == 0.0
 
 
 def test_ckf_log_likelihood_is_finite_for_singular_innovation_covariance():

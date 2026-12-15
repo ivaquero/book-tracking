@@ -212,7 +212,10 @@ class LinearModel(LinearStateSpaceModel):
     M : array_like, optional
         ``(dim_z, dim_v)`` measurement-noise matrix; identity when omitted.
     Q, R : array_like, optional
-        Full covariances. When omitted the model uses ``L Lᵀ`` and ``M Mᵀ``.
+        Full covariances. When omitted, ``Q`` falls back to ``L Lᵀ`` and
+        ``R`` to ``M Mᵀ``; a model that provides neither ``Q`` nor ``L`` has
+        no process noise and raises ``NotImplementedError`` from
+        :meth:`process_cov`.
     dt : float, optional
         Nominal step length, exposed for the UKF constructor.
     """

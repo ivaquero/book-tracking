@@ -18,7 +18,6 @@ import sys
 import numpy as np
 import numpy.typing as npt
 from numpy import linalg
-from scipy import stats
 
 from ._typing import BatchOutput, Matrix, MeasurementLike, RtsOutput, Vector
 from .helpers import (
@@ -399,7 +398,9 @@ class KalmanFilter:
 
         if z is None:
             return math.log(sys.float_info.min)
-        return stats.multivariate_normal.logpdf(z, self.H @ self.x, self.S)
+        predicted = np.asarray(self.H @ self.x, dtype=float).reshape(-1)
+        residual = np.asarray(z, dtype=float).reshape(-1) - predicted
+        return log_likelihood_of(residual, self.S)
 
     def __repr__(self) -> str:
         return "\n".join(

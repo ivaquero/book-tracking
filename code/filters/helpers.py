@@ -24,6 +24,10 @@ class KFSaver:
     ):
         self._kf = kf
         self._DL = defaultdict(list)
+        # Arrays built by ``to_array``; kept apart from ``_DL`` so ``save()``
+        # can keep appending raw values without mixing flattened/unflattened
+        # rows.
+        self._arrays: dict[str, Any] | None = None
         self._skip_private = skip_private
         self._skip_callable = skip_callable
         self._ignore = ignore
@@ -68,15 +72,22 @@ class KFSaver:
         for key in list(v.keys()):
             self._DL[key].append(v[key])
 
+        self._arrays = None
         self.__dict__.update(self._DL)
         self._len += 1
 
     def __getitem__(self, key):
+        if self._arrays is not None and key in self._arrays:
+            return self._arrays[key]
         return self._DL[key]
 
     def __setitem__(self, key, newvalue):
         self._DL[key] = newvalue
-        self.__dict__.update(self._DL)
+        if self._arrays is not None:
+            self._arrays[key] = newvalue
+            self.__dict__.update(self._arrays)
+        else:
+            self.__dict__.update(self._DL)
 
     def __len__(self):
         return self._len
@@ -87,15 +98,18 @@ class KFSaver:
         return list(self._DL.keys())
 
     def to_array(self, *, flatten=False):
+        arrays = {}
         for key in self.keys:
             try:
-                self._DL[key] = np.array(self._DL[key])
+                arrays[key] = np.array(self._DL[key])
             except Exception as e:
                 # keep the mapping and the attribute view consistent
+                self._arrays = None
                 self.__dict__.update(self._DL)
                 error_message = f"could not convert {key} into np.array"
                 raise ValueError(error_message) from e
-        self.__dict__.update(self._DL)
+        self._arrays = arrays
+        self.__dict__.update(self._arrays)
         if flatten:
             self.flatten()
 
@@ -106,14 +120,16 @@ class KFSaver:
         exception was swallowed, so column vectors were never flattened.
         """
 
+        if self._arrays is None:
+            return
         for key in self.keys:
-            arr = self._DL[key]
+            arr = self._arrays.get(key)
             if not isinstance(arr, np.ndarray):
                 continue
             while arr.ndim > 1 and arr.shape[-1] == 1:
                 arr = arr[..., 0]
-            self._DL[key] = arr
-        self.__dict__.update(self._DL)
+            self._arrays[key] = arr
+        self.__dict__.update(self._arrays)
 
     def __repr__(self):
         return f"<KFSaver object at {hex(id(self))}\n  Keys: {' '.join(self.keys)}>"

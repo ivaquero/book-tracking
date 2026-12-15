@@ -225,7 +225,8 @@ in any `filters` module.
 
 ### `symbols` — symbolic derivations
 
-- [x] `datagen` — SymPy derivations of the discrete-time Q matrix used in the KF-design chapter
+- [x] `radar` — SymPy Jacobian for the slant-range measurement
+- [x] `robot` — SymPy Jacobians for the bicycle-model robot
 
 ## Notes on the code
 
