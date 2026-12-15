@@ -7,6 +7,7 @@ from copy import deepcopy
 from typing import Any
 
 import numpy as np
+from scipy import stats
 
 from shared import as_covariance  # noqa: F401  # re-exported for filters.*
 
@@ -35,12 +36,11 @@ class KFSaver:
             self.save()
 
     def __getattr__(self, name: str) -> Any:
-        # Attributes such as `x`, `y`, `P`, `z` are populated dynamically by
-        # `save()` / `to_array()` via `self.__dict__[key] = ...`. This hook exists
-        # so that static type checkers can resolve those attribute accesses; it
-        # still raises AttributeError at runtime for genuinely missing names.
-        msg = f"{type(self).__name__!r} object has no attribute {name!r}"
-        raise AttributeError(msg)
+        # Statically-typed escape hatch: ``save()`` copies every filter
+        # attribute into ``__dict__``, so dynamic names cannot be declared.
+        raise AttributeError(
+            f"{type(self).__name__!r} object has no attribute {name!r}"
+        )
 
     def save(self):
         kf = self._kf
@@ -89,12 +89,13 @@ class KFSaver:
     def to_array(self, *, flatten=False):
         for key in self.keys:
             try:
-                self.__dict__[key] = np.array(self._DL[key])
+                self._DL[key] = np.array(self._DL[key])
             except Exception as e:
-                # get back to lists so we are in a valid state
+                # keep the mapping and the attribute view consistent
                 self.__dict__.update(self._DL)
                 error_message = f"could not convert {key} into np.array"
                 raise ValueError(error_message) from e
+        self.__dict__.update(self._DL)
         if flatten:
             self.flatten()
 
@@ -106,12 +107,13 @@ class KFSaver:
         """
 
         for key in self.keys:
-            arr = self.__dict__[key]
+            arr = self._DL[key]
             if not isinstance(arr, np.ndarray):
                 continue
             while arr.ndim > 1 and arr.shape[-1] == 1:
                 arr = arr[..., 0]
-            self.__dict__[key] = arr
+            self._DL[key] = arr
+        self.__dict__.update(self._DL)
 
     def __repr__(self):
         return f"<KFSaver object at {hex(id(self))}\n  Keys: {' '.join(self.keys)}>"
@@ -135,6 +137,37 @@ def mahalanobis(y, S) -> float:
     return math.sqrt(max(squared, 0.0))
 
 
+_MIN_LIKELIHOOD = sys.float_info.min
+_LOG_MIN_LIKELIHOOD = math.log(_MIN_LIKELIHOOD)
+
+
+def log_likelihood_of(y, S) -> float:
+    """Gaussian log-likelihood of innovation ``y`` under covariance ``S``.
+
+    Single implementation shared by KF/EKF/UKF/CKF and :func:`likelihood_of`.
+    Singular covariances are accepted (``allow_singular=True``) so the four
+    filters no longer disagree on degenerate ``S``; an all-zero covariance
+    (before the first update) returns the same floor the class initialisers
+    use instead of raising.
+    """
+
+    y_arr = np.asarray(y, dtype=float).reshape(-1)
+    S_arr = np.asarray(S, dtype=float)
+    if y_arr.size == 0 or not np.any(S_arr):
+        return _LOG_MIN_LIKELIHOOD
+    value = float(
+        stats.multivariate_normal.logpdf(x=y_arr, cov=S_arr, allow_singular=True)
+    )
+    return value if math.isfinite(value) else _LOG_MIN_LIKELIHOOD
+
+
+def likelihood_from_log(log_likelihood: float) -> float:
+    """Exponentiate a log-likelihood, floored at ``sys.float_info.min``."""
+
+    value = float(np.exp(log_likelihood))
+    return _MIN_LIKELIHOOD if value == 0.0 else value
+
+
 def likelihood_of(filt) -> float:
     """Likelihood of ``filt``'s last innovation, for IMM/MMAE mode weights.
 
@@ -155,19 +188,13 @@ def likelihood_of(filt) -> float:
     if S is None or not np.any(S):
         S = getattr(filt, "V", None)
     if y.size == 0 or S is None or not np.any(S):
-        return sys.float_info.min
+        return _MIN_LIKELIHOOD
 
-    S = np.asarray(S, dtype=float)
     try:
-        squared = float(y @ np.linalg.solve(S, y))
-        sign, logdet = np.linalg.slogdet(S)
-    except np.linalg.LinAlgError:
-        return sys.float_info.min
-    if sign <= 0:
-        return sys.float_info.min
-
-    log_likelihood = -0.5 * (y.size * math.log(2.0 * math.pi) + logdet + squared)
-    return max(math.exp(log_likelihood), sys.float_info.min)
+        log_value = log_likelihood_of(y, S)
+    except np.linalg.LinAlgError, ValueError:
+        return _MIN_LIKELIHOOD
+    return max(likelihood_from_log(log_value), _MIN_LIKELIHOOD)
 
 
 def pretty_str(label, arr):

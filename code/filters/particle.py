@@ -12,6 +12,24 @@ import numpy as np
 from scipy import stats
 
 from ._typing import resolve_rng
+from .resamplers import multinomial_resample
+
+# Shared by ``weight`` and ``pf_update`` so both entry points behave the same.
+_LIKELIHOOD_FLOOR = 1e-300
+
+
+def _wrap_heading(heading):
+    """Wrap headings into ``[-pi, pi)`` like ``simulators._angles.wrap_angle``."""
+
+    return (heading + np.pi) % (2.0 * np.pi) - np.pi
+
+
+def _weight_by_likelihood(weights, likelihood):
+    """Multiply ``weights`` by a likelihood, add the floor and normalise."""
+
+    weights *= likelihood
+    weights += _LIKELIHOOD_FLOOR
+    weights /= weights.sum()
 
 
 class ParticleFilter:
@@ -32,16 +50,11 @@ class ParticleFilter:
 
         self.particles[:, 0] = self.rng.uniform(0, x_dim, size=N)
         self.particles[:, 1] = self.rng.uniform(0, y_dim, size=N)
-        self.particles[:, 2] = self.rng.uniform(0, 2 * np.pi, size=N)
+        self.particles[:, 2] = self.rng.uniform(-np.pi, np.pi, size=N)
 
     def predict(self, u, std, dt: float = 1):
         """Move according to control input ``u`` with per-step noise ``std``."""
-        self.particles[:, 2] += u[0] + self.rng.standard_normal(self.N) * std[0]
-        self.particles[:, 2] %= 2 * np.pi
-
-        dist = (u[1] * dt) + (self.rng.standard_normal(self.N) * std[1])
-        self.particles[:, 0] += np.cos(self.particles[:, 2]) * dist
-        self.particles[:, 1] += np.sin(self.particles[:, 2]) * dist
+        pf_predict(self.particles, u, std, dt, rng=self.rng)
 
     def weight(self, z, var):
         dist = np.sqrt(
@@ -53,12 +66,10 @@ class ParticleFilter:
         prob = n.pdf(dist)
 
         # particles far from a measurement will give us 0.0 for a probability due to floating point limits. Once we hit zero we can never recover, so add some small nonzero value to all points.
-        prob += 1.0e-12
-        self.weights *= prob
-        self.weights /= sum(self.weights)  # normalize
+        _weight_by_likelihood(self.weights, prob)
 
     def neff(self) -> float:
-        return 1.0 / np.sum(np.square(self.weights))
+        return neff(self.weights)
 
     def resample(self):
         """Draw ``N`` ancestor indices in one vectorised pass.
@@ -69,20 +80,14 @@ class ParticleFilter:
         floating-point drift.
         """
 
-        cumsum = np.cumsum(self.weights)
-        cumsum[-1] = 1.0
-        indexes = np.searchsorted(cumsum, self.rng.random(self.N))
+        indexes = multinomial_resample(self.weights, rng=self.rng)
 
         self.particles = self.particles[indexes].copy()
         self.weights.fill(1.0 / self.N)
 
     def estimate(self):
         """Return mean and variance of the weighted particle positions."""
-        pos = self.particles[:, 0:2]
-        mu = np.average(pos, weights=self.weights, axis=0)
-        var = np.average((pos - mu) ** 2, weights=self.weights, axis=0)
-
-        return mu, var
+        return pf_estimate(self.particles, self.weights)
 
 
 def neff(weights):
@@ -107,9 +112,7 @@ def pf_update(particles, weights, z, R, landmarks):
     sigma = max(float(np.sqrt(R)), 1e-12)
     for i, landmark in enumerate(landmarks):
         distance = np.linalg.norm(particles[:, 0:2] - landmark, axis=1)
-        weights *= stats.norm(distance, sigma).pdf(z[i])
-        weights += 1.0e-300  # avoid round-off to zero
-        weights /= sum(weights)  # normalize
+        _weight_by_likelihood(weights, stats.norm(distance, sigma).pdf(z[i]))
 
 
 def pf_predict(
@@ -125,8 +128,9 @@ def pf_predict(
     N = len(particles)
 
     # update heading
-    particles[:, 2] += u[0] + (generator.standard_normal(N) * std[0])
-    particles[:, 2] %= 2 * np.pi
+    particles[:, 2] = _wrap_heading(
+        particles[:, 2] + u[0] + (generator.standard_normal(N) * std[0])
+    )
 
     # move in the (noisy) commanded direction
     dist = (u[1] * dt) + (generator.standard_normal(N) * std[1])

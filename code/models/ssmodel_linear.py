@@ -122,7 +122,12 @@ class LinearStateSpaceModel(StateSpaceModel):
         if u is not None:
             state = state + self.control_input_matrix(t) @ as_state_vector(u)
         if w is not None:
-            state = state + self.process_noise_input(t) @ as_state_vector(w)
+            noise_input = self.process_noise_input(t)
+            if noise_input.shape[1] == 0:
+                raise ValueError(
+                    "model has no process-noise input (L is None); pass w=None"
+                )
+            state = state + noise_input @ as_state_vector(w)
         return state
 
     def hx(self, x: Any, v: Any = None) -> Measurement:
@@ -155,9 +160,12 @@ class LinearStateSpaceModel(StateSpaceModel):
                 self.control_input_matrix(t).T
             )
         if w is not None:
-            propagated = propagated + as_state_batch(w, self.dim_w) @ (
-                self.process_noise_input(t).T
-            )
+            noise_input = self.process_noise_input(t)
+            if noise_input.shape[1] == 0:
+                raise ValueError(
+                    "model has no process-noise input (L is None); pass w=None"
+                )
+            propagated = propagated + as_state_batch(w, self.dim_w) @ noise_input.T
         return propagated
 
     def hx_many(self, x: Any, v: Any = None) -> Matrix:
@@ -283,6 +291,10 @@ class LinearModel(LinearStateSpaceModel):
     def process_cov(self) -> Matrix:
         if self._Q is not None:
             return self._Q
+        if self.L is None:
+            raise NotImplementedError(
+                "LinearModel has no process noise: pass Q= or L= to the constructor"
+            )
         return super().process_cov()
 
     def measurement_cov(self) -> Matrix:

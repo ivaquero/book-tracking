@@ -4,9 +4,8 @@ from copy import deepcopy
 
 import numpy as np
 from numpy import linalg
-from scipy import stats
 
-from .helpers import mahalanobis, pretty_str
+from .helpers import likelihood_from_log, log_likelihood_of, mahalanobis, pretty_str
 from .sigma_points import SphericalRadialSigmas
 from .transformers import reshape_z
 
@@ -148,6 +147,9 @@ class CubatureKalmanFilter:
 
         if z is None:
             self.z = np.array([[None] * self.dim_z]).T
+            self._log_likelihood = math.log(sys.float_info.min)
+            self._likelihood = sys.float_info.min
+            self._mahalanobis = None
             self.x_post = self.x.copy()
             self.P_post = self.P.copy()
             return
@@ -210,9 +212,7 @@ class CubatureKalmanFilter:
         Computed the log-likelihood of the last measurement.
         """
         if self._log_likelihood is None:
-            self._log_likelihood = stats.multivariate_normal.logpdf(
-                x=self.y, cov=self.S
-            )
+            self._log_likelihood = log_likelihood_of(self.y, self.S)
         return self._log_likelihood
 
     @property
@@ -222,9 +222,7 @@ class CubatureKalmanFilter:
         small, so by default we always return a number >= sys.float_info.min.
         """
         if self._likelihood is None:
-            self._likelihood = math.exp(self.log_likelihood)
-            if self._likelihood == 0:
-                self._likelihood = sys.float_info.min
+            self._likelihood = likelihood_from_log(self.log_likelihood)
         return self._likelihood
 
     @property

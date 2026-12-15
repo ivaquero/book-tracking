@@ -7,10 +7,15 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from numpy import linalg
-from scipy import stats
 
 from ._typing import StateSpaceModelLike
-from .helpers import as_covariance, mahalanobis, pretty_str
+from .helpers import (
+    as_covariance,
+    likelihood_from_log,
+    log_likelihood_of,
+    mahalanobis,
+    pretty_str,
+)
 from .transformers import reshape_z
 
 if TYPE_CHECKING:
@@ -38,10 +43,6 @@ class ExtendedKalmanFilter:
         dim_u : int (optional)
             Size of the control input, if it is being used.
             Default value 0 indicates it is not used.
-
-        compute_log_likelihood : bool (default = True)
-            Computes log likelihood by default, but this can be a slow
-            computation, turn this computation off if you never use it.
 
         Attributes
         ----------
@@ -92,20 +93,15 @@ class ExtendedKalmanFilter:
         # transition covariance
         self.Q = np.eye(dim_x)
 
-        # measurement
-        self.z = np.array([[None] * self.dim_z]).T
+        # measurement vector, reshaped to be consistent with the state
+        z = np.array([None] * self.dim_z)
+        self.z = reshape_z(z, self.dim_z, self.x.ndim)
         self.H = np.zeros((dim_z, dim_x))
         # measurement covariance
         self.R = np.eye(dim_z)
 
-        # control transition matrix, used to apply control input to the state, initialized as None
+        # control transition matrix, used to apply control input to the state
         self.G = None
-        # residual vector, difference between the measurement and the prediction, initialized to zero
-        self.y = np.zeros((dim_z, 1))
-
-        # measurement vector, reshaped to be consistent with the dimensionality of the state vector
-        z = np.array([None] * self.dim_z)
-        self.z = reshape_z(z, self.dim_z, self.x.ndim)
 
         # gain and residual are computed during the innovation step
         self.K = np.zeros((dim_x, dim_z))
@@ -229,9 +225,18 @@ class ExtendedKalmanFilter:
         ----------
         u : np.ndarray | float, optional, by default 0.0
         """
-        # x = Fx + Gu
-        if self.G is not None and u is not None:
-            self.x = self.F @ self.x + self.G @ u
+        # x = Fx + Gu; scalar zero / None means "no control input", matching
+        # predict_model(), so a filter with G attached can call predict() bare.
+        has_control = (
+            self.G is not None
+            and u is not None
+            and not (np.ndim(u) == 0 and bool(np.all(u == 0)))
+        )
+        if has_control:
+            control = np.asarray(u, dtype=float).reshape(-1)
+            if self.x.ndim == 2:
+                control = control.reshape(-1, 1)
+            self.x = self.F @ self.x + self.G @ control
         else:
             self.x = self.F @ self.x
 
@@ -284,7 +289,7 @@ class ExtendedKalmanFilter:
 
     def update(
         self,
-        z: np.ndarray,
+        z: np.ndarray | None,
         HJac: Callable[..., np.ndarray] | None = None,
         Hx: Callable[..., np.ndarray] | None = None,
         R: np.ndarray | float | None = None,
@@ -315,6 +320,9 @@ class ExtendedKalmanFilter:
 
         if z is None:
             self.z = np.array([[None] * self.dim_z]).T
+            self._log_likelihood = math.log(sys.float_info.min)
+            self._likelihood = sys.float_info.min
+            self._mahalanobis = None
             self.x_post = self.x.copy()
             self.P_post = self.P.copy()
             return
@@ -376,99 +384,6 @@ class ExtendedKalmanFilter:
         self.x_post = self.x.copy()
         self.P_post = self.P.copy()
 
-    def update2(
-        self,
-        z: np.ndarray,
-        Hess: Callable[..., np.ndarray],
-        Hx: Callable[..., np.ndarray],
-        Hxx: Callable[..., np.ndarray],
-        HxR: Callable[..., np.ndarray] | None = None,
-        R: np.ndarray | float | None = None,
-        args: tuple = (),
-        hx_args: tuple = (),
-        hxx_args: tuple = (),
-        hxr_args: tuple = (),
-        residual=np.subtract,
-    ):
-        """Performs the update innovation of the 2nd order EKF.
-
-        Parameters
-        ----------
-        z : np.ndarray
-            measurement for this step.
-        Hess : function
-            function which computes the Hessian of the H matrix. Takes state variable (self.x) as input, returns H.
-        Hx : function
-            function which takes as input the state variable (self.x) along with the optional arguments in hx_args, and returns the measurement that would correspond to that state.
-        Hxx : function
-            derivative of H matrix with respect to state as matrix.
-        HxR : function
-            derivative of H matrix with respect to noise as matrix, default identity.
-        args : tuple, optional, default (,)
-            arguments to be passed into Hess after the required state
-            variable.
-        hx_args : tuple, optional, default (,)
-            arguments to be passed into Hx function after the required state variable.
-        hxx_args : tuple, optional, default (,)
-            arguments to be passed into Hxx function after the required state variable.
-        hxr_args : tuple, optional, default (,)
-            arguments to be passed into HxR function after the required state variable.
-        residual : function (z, z2), optional
-            function that computes the residual between the two measurement vectors. You will normally want to use the built in unless your residual computation is nonlinear (for example, angles)
-        """
-        if z is None:
-            self.z = np.array([[None] * self.dim_z]).T
-            self.x_post = self.x.copy()
-            self.P_post = self.P.copy()
-            return
-
-        if not isinstance(args, tuple):
-            args = (args,)
-        if not isinstance(hx_args, tuple):
-            hx_args = (hx_args,)
-        if not isinstance(hxx_args, tuple):
-            hxx_args = (hxx_args,)
-        if not isinstance(hxr_args, tuple):
-            hxr_args = (hxr_args,)
-
-        if R is None:
-            R = self.R
-        elif np.isscalar(R):
-            R = np.eye(self.dim_z) * R
-
-        hxr = np.eye(self.dim_z) * R if HxR is None else HxR(self.x, *hxr_args)
-
-        He = Hess(self.x, *args)
-        hx = Hx(self.x, *hx_args)
-        hxx = Hxx(self.x, *hxx_args)
-
-        # update step
-        self.y = residual(z, hx)
-        for i in range(He.shape[0]):
-            self.y[i] -= 0.5 * np.trace(He[i] @ self.P)
-
-        self.S = hxr @ R @ hxr.T + hxx @ self.P @ hxx.T
-        for i in range(He.shape[0]):
-            for j in range(He.shape[0]):
-                self.S[i, j] += 0.5 * np.trace(He[i] @ self.P @ He[j] @ self.P)
-
-        self.SI = linalg.inv(self.S)
-        self.K = self.P @ hxx.T @ self.SI
-        self.x += self.K @ self.y
-
-        I_KH = self._I - self.K @ hxx
-        self.P = I_KH @ self.P @ I_KH.T + self.K @ R @ self.K.T
-
-        # set to None to force recompute
-        self._log_likelihood = None
-        self._likelihood = None
-        self._mahalanobis = None
-
-        # save measurement and posterior state
-        self.z = deepcopy(z)
-        self.x_post = self.x.copy()
-        self.P_post = self.P.copy()
-
     def predict_update(
         self,
         z: np.ndarray,
@@ -501,18 +416,14 @@ class ExtendedKalmanFilter:
     def log_likelihood(self):
         """log-likelihood of the last measurement."""
         if self._log_likelihood is None:
-            self._log_likelihood = stats.multivariate_normal.logpdf(
-                x=self.y, cov=self.S, allow_singular=True
-            )
+            self._log_likelihood = log_likelihood_of(self.y, self.S)
         return self._log_likelihood
 
     @property
     def likelihood(self):
         """Computed from the log-likelihood. The log-likelihood can be very small, so by default we always return a number >= sys.float_info.min."""
         if self._likelihood is None:
-            self._likelihood = np.exp(self.log_likelihood)
-            if self._likelihood == 0:
-                self._likelihood = sys.float_info.min
+            self._likelihood = likelihood_from_log(self.log_likelihood)
         return self._likelihood
 
     @property

@@ -19,12 +19,16 @@ def fusion_kf2d(
     dt: float = 0.1,
     P: float = 100,
     rng: np.random.Generator | None = None,
+    steps: int = 99,
 ) -> KFSaver:
     """Fuse two range sensors into a 2-D position/velocity state.
 
     Each sensor measures the same 1-D position with its own noise; the
-    Kalman filter carries a 2-D state. Returns a KFSaver with the history.
+    Kalman filter carries a 2-D state. Returns a KFSaver with the history;
+    the fused residual series is ``saver.y[:, 0]``.
     """
+    if steps < 1:
+        raise ValueError(f"steps must be at least 1, got {steps}")
     generator = resolve_rng(rng)
 
     kf = KalmanFilter(dim_x=2, dim_z=2)
@@ -36,14 +40,13 @@ def fusion_kf2d(
     kf.R = np.array([[sensor1_sigma**2, 0], [0, sensor2_sigma**2]])
     saver = KFSaver(kf)
 
-    for i in range(1, 100):
+    for i in range(1, steps + 1):
         m0 = i + generator.standard_normal() * sensor1_sigma
         m1 = i + generator.standard_normal() * sensor2_sigma
         kf.predict()
         kf.update(np.array([[m0], [m1]]))
         saver.save()
     saver.to_array()
-    print(f"fusion std: {np.std(saver.y[:, 0]):.3f}")
 
     return saver
 

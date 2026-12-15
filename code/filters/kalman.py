@@ -21,7 +21,13 @@ from numpy import linalg
 from scipy import stats
 
 from ._typing import BatchOutput, Matrix, MeasurementLike, RtsOutput, Vector
-from .helpers import as_covariance, mahalanobis, pretty_str
+from .helpers import (
+    as_covariance,
+    likelihood_from_log,
+    log_likelihood_of,
+    mahalanobis,
+    pretty_str,
+)
 from .smoothers import rts_smoother as _rts_smoother
 from .transformers import reshape_z
 
@@ -218,6 +224,9 @@ class KalmanFilter:
         if z is None:
             self.z = np.array([[None] * self.dim_z]).T
             self.y = np.zeros((self.dim_z, 1))
+            # No measurement: report the floor, matching the pre-update state.
+            self._log_likelihood = math.log(sys.float_info.min)
+            self._likelihood = sys.float_info.min
             self._save_posterior()
             return
 
@@ -351,23 +360,14 @@ class KalmanFilter:
     def log_likelihood(self) -> float:
         """Log-likelihood of the last innovation."""
         if self._log_likelihood is None:
-            if not np.any(self.S):
-                self._log_likelihood = math.log(sys.float_info.min)
-                return self._log_likelihood
-            self._log_likelihood = stats.multivariate_normal.logpdf(
-                x=self.y, cov=self.S
-            )
+            self._log_likelihood = log_likelihood_of(self.y, self.S)
         return self._log_likelihood
 
     @property
     def likelihood(self) -> float:
         """Likelihood of the last innovation, floored at `sys.float_info.min`."""
         if self._likelihood is None:
-            self._likelihood = np.exp(self.log_likelihood)
-            if not np.isscalar(self._likelihood):
-                self._likelihood = self._likelihood[0]
-            if self._likelihood == 0:
-                self._likelihood = sys.float_info.min
+            self._likelihood = likelihood_from_log(self.log_likelihood)
         return self._likelihood
 
     @property

@@ -1,15 +1,6 @@
 import numpy as np
 
-# A single module-level Generator is used as the default source of randomness
-# so successive calls to the resamplers draw from the same stream (matching
-# the behaviour of the legacy ``numpy.random`` global state). Callers who need
-# reproducible output — tests, notebooks pinning a seed — should pass their
-# own ``numpy.random.Generator`` via the ``rng`` argument.
-_default_rng = np.random.default_rng()
-
-
-def _resolve_rng(rng: np.random.Generator | None) -> np.random.Generator:
-    return _default_rng if rng is None else rng
+from ._typing import resolve_rng
 
 
 def _normalised_weights(weights):
@@ -50,7 +41,7 @@ def residual_resample(weights, rng=None):
     ----------
     J. S. Liu and R. Chen. Sequential Monte Carlo methods for dynamic systems. Journal of the American Statistical Association, 93(443):1032–1044, 1998.
     """
-    rng = _resolve_rng(rng)
+    rng = resolve_rng(rng)
 
     N = len(weights)
     weights = _normalised_weights(weights)
@@ -90,7 +81,7 @@ def stratified_resample(weights, rng=None):
 
     This algorithms aims to make selections relatively uniformly across the particles. It divides the cumulative sum of the weights into N equal divisions, and then selects one particle randomly from each division. This guarantees that each sample is between 0 and 2/N apart.
     """
-    rng = _resolve_rng(rng)
+    rng = resolve_rng(rng)
 
     N = len(weights)
     # make N subdivisions, and choose a random position within each one
@@ -104,7 +95,7 @@ def systematic_resample(weights, rng=None):
 
     This algorithm separates the sample space into N divisions. A single random offset is used to to choose where to sample from for all divisions. This guarantees that every sample is exactly 1/N apart.
     """
-    rng = _resolve_rng(rng)
+    rng = resolve_rng(rng)
     N = len(weights)
 
     # make N subdivisions, and choose positions with a consistent random offset
@@ -117,5 +108,5 @@ def multinomial_resample(weights, rng=None):
     """This is the naive form of roulette sampling where we compute the
     cumulative sum of the weights and then use binary search to select the resampled point based on a uniformly distributed random number. Run time is O(n log n). You do not want to use this algorithm in practice; for some reason it is popular in blogs and online courses so I included it for reference.
     """
-    rng = _resolve_rng(rng)
+    rng = resolve_rng(rng)
     return np.searchsorted(_cumulative(weights), rng.random(len(weights)))

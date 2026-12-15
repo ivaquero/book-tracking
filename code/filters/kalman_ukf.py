@@ -5,10 +5,15 @@ from typing import Any
 
 import numpy as np
 from numpy import linalg
-from scipy import stats
 
 from ._typing import BatchPosteriorOutput, StateSpaceModelLike, UkfRtsOutput
-from .helpers import as_covariance, mahalanobis, pretty_str
+from .helpers import (
+    as_covariance,
+    likelihood_from_log,
+    log_likelihood_of,
+    mahalanobis,
+    pretty_str,
+)
 
 
 def _batch_method(filter_obj, fn, name):
@@ -86,7 +91,6 @@ class UnscentedKalmanFilter:
         hx,
         fx,
         points,
-        sqrt_fn=None,
         x_mean_fn=None,
         z_mean_fn=None,
         residual_x=None,
@@ -95,8 +99,6 @@ class UnscentedKalmanFilter:
     ):
         self.x = np.zeros(dim_x)
         self.P = np.eye(dim_x)
-        self.x_prior = np.copy(self.x)
-        self.P_prior = np.copy(self.P)
         self.Q = np.eye(dim_x)
         self.R = np.eye(dim_z)
         self._dim_x = dim_x
@@ -114,7 +116,6 @@ class UnscentedKalmanFilter:
         self._likelihood = sys.float_info.min
         self._mahalanobis = None
 
-        self.msqrt = linalg.cholesky if sqrt_fn is None else sqrt_fn
         # weights for the means and covariances.
         self.Wm, self.Wc = points.Wm, points.Wc
 
@@ -136,6 +137,10 @@ class UnscentedKalmanFilter:
         # these will always be a copy of x,P after predict() is called
         self.x_prior = self.x.copy()
         self.P_prior = self.P.copy()
+
+        # these will always be a copy of x,P after update() is called
+        self.x_post = self.x.copy()
+        self.P_post = self.P.copy()
 
         # optional motion model; fx/hx above are already bound to it when the
         # filter was built with from_model()
@@ -161,7 +166,7 @@ class UnscentedKalmanFilter:
         dt : float, optional
             Step length; falls back to ``model.dt`` and then to 1.0.
         **kwargs
-            Forwarded to the constructor (``sqrt_fn``, ``x_mean_fn``, ...).
+            Forwarded to the constructor (``x_mean_fn``, ``residual_x``, ...).
 
         Returns
         -------
@@ -226,6 +231,9 @@ class UnscentedKalmanFilter:
     def update(self, z, R=None, UT=None, hx=None, **hx_args):
         if z is None:
             self.z = np.array([[None] * self._dim_z]).T
+            self._log_likelihood = math.log(sys.float_info.min)
+            self._likelihood = sys.float_info.min
+            self._mahalanobis = None
             self.x_post = self.x.copy()
             self.P_post = self.P.copy()
             return
@@ -429,18 +437,14 @@ class UnscentedKalmanFilter:
         log-likelihood of the last measurement.
         """
         if self._log_likelihood is None:
-            self._log_likelihood = stats.multivariate_normal.logpdf(
-                self.y, cov=self.S, allow_singular=True
-            )
+            self._log_likelihood = log_likelihood_of(self.y, self.S)
         return self._log_likelihood
 
     @property
     def likelihood(self):
         """Computed from the log-likelihood. The log-likelihood can be very small, so by default we always return a number >= sys.float_info.min."""
         if self._likelihood is None:
-            self._likelihood = math.exp(self.log_likelihood)
-            if self._likelihood == 0:
-                self._likelihood = sys.float_info.min
+            self._likelihood = likelihood_from_log(self.log_likelihood)
         return self._likelihood
 
     @property
@@ -475,7 +479,6 @@ class UnscentedKalmanFilter:
                 pretty_str("Wc", self.Wc),
                 pretty_str("residual_x", self.residual_x),
                 pretty_str("residual_z", self.residual_z),
-                pretty_str("msqrt", self.msqrt),
                 pretty_str("hx", self.hx),
                 pretty_str("fx", self.fx),
                 pretty_str("x_mean", self.x_mean),

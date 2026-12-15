@@ -92,7 +92,7 @@ def plot_covariance(ax, P, index=(0, 0)):
     ax.plot(ps)
 
 
-def plot_track_ellipses(ax, N, zs, xs, cov, title):
+def plot_track_ellipses(ax, xs, cov, title):
     """Plot covariance ellipses for track visualization."""
     for i, p in enumerate(cov):
         plot_cov_ellipse(
@@ -211,9 +211,7 @@ def plot_transferred_gaussian(
     # Plot output histogram
     h = np.histogram(ys, num_bins, density=False)
     axes[0, 0].plot(h[1][1:], h[0], lw=2, alpha=0.8)
-    if out_lim is not None:
-        axes[0, 0].set(xlim=(out_lim[0], out_lim[1]))
-    axes[0, 0].set(title="Output", yticklabels=[])
+    axes[0, 0].set(xlim=(out_lim[0], out_lim[1]), title="Output", yticklabels=[])
     axes[0, 0].axvline(np.mean(ys), ls="--", lw=2, label="computed mean")
     axes[0, 0].axvline(func(x0), lw=1, label="actual mean")
     axes[0, 0].legend()

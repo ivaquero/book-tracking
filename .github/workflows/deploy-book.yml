@@ -118,18 +118,47 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v6
 
-      # Upload the book's HTML as an artifact.
-      # Pinned to v4 on purpose: upload-pages-artifact@v5 delegates to
-      # upload-artifact@v7, whose artifact service cannot be listed by
-      # deploy-pages@v5 ("Found 0 artifact(s)"). v4 uses upload-artifact@v4,
-      # which deploy-pages@v5 still understands. Revisit once deploy-pages
-      # ships a matching @actions/artifact client.
+      # Upload the book's HTML as an artifact
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v5
         with:
           path: "./_build/html"
 
-      # Deploy the book's HTML to GitHub Pages
+      # Deploy the book's HTML to GitHub Pages.
+      # Workaround for actions/deploy-pages#451: the artifact service can lag
+      # behind the upload by tens of seconds, so the first lookup right after
+      # upload may return "Found 0 artifact(s)". Retry the deploy (never the
+      # upload, which would leave two github-pages artifacts in the same run).
       - name: Deploy to GitHub Pages
         id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - name: Wait before retrying deploy
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 5
+
+      - name: Deploy to GitHub Pages (retry 1)
+        id: deployment_retry_1
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - name: Wait before retrying deploy
+        if: steps.deployment_retry_1.outcome == 'failure'
+        run: sleep 20
+
+      - name: Deploy to GitHub Pages (retry 2)
+        id: deployment_retry_2
+        if: steps.deployment_retry_1.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - name: Wait before retrying deploy
+        if: steps.deployment_retry_2.outcome == 'failure'
+        run: sleep 60
+
+      - name: Deploy to GitHub Pages (retry 3)
+        id: deployment_retry_3
+        if: steps.deployment_retry_2.outcome == 'failure'
         uses: actions/deploy-pages@v5

@@ -118,14 +118,22 @@ class IMMEstimator:
     def update(self, z):
         """Add a new measurement (z) to the Kalman filter. If z is None, nothing is changed."""
 
-        # run update on each filter, and save the likelihood
-        for i, f in enumerate(self.filters):
-            _update(f, z)
-            self.likelihood[i] = likelihood_of(f)
+        if z is None:
+            # Missing measurement: no mode evidence, so propagate the prior
+            # mixing probabilities instead of weighting by stale innovations.
+            for f in self.filters:
+                _update(f, None)
+            self.likelihood.fill(1.0)
+            self.mu = self.cbar.copy()
+        else:
+            # run update on each filter, and save the likelihood
+            for i, f in enumerate(self.filters):
+                _update(f, z)
+                self.likelihood[i] = likelihood_of(f)
 
-        # update mode probabilities from total probability * likelihood
-        self.mu = self.cbar * self.likelihood
-        self.mu /= np.sum(self.mu)  # normalize
+            # update mode probabilities from total probability * likelihood
+            self.mu = self.cbar * self.likelihood
+            self.mu /= np.sum(self.mu)  # normalize
 
         self._update_mixing_probabilities()
 
@@ -271,12 +279,17 @@ class MMAEFilterBank:
         if H is None:
             H = self.H
 
-        # new probability is recursively defined as prior * likelihood
-        for i, f in enumerate(self.filters):
-            _update(f, z, H=H, R=R)
-            self.p[i] *= likelihood_of(f)
+        if z is None:
+            # Missing measurement: keep model probabilities unchanged.
+            for f in self.filters:
+                _update(f, None)
+        else:
+            # new probability is recursively defined as prior * likelihood
+            for i, f in enumerate(self.filters):
+                _update(f, z, H=H, R=R)
+                self.p[i] *= likelihood_of(f)
 
-        self.p /= np.sum(self.p)  # normalize
+            self.p /= np.sum(self.p)  # normalize
 
         # compute estimated state and covariance of the bank of filters.
         self.P = np.zeros(self.filters[0].P.shape)

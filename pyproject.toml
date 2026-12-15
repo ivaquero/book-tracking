@@ -46,7 +46,6 @@ pythonpath = ["code"]
 testpaths = ["code/tests"]
 
 [tool.ruff]
-fix = true
 target-version = "py314"
 line-length = 88
 

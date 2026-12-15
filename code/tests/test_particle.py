@@ -45,8 +45,8 @@ def test_pf_update_matches_weight_method_for_one_landmark():
     other.weights = np.full(20, 1.0 / 20)
     other.weight((z, 0.0), var)
 
-    # pf_update drops a 1e-300 floor, weight() a 1e-12 floor; with these
-    # distances no particle underflows, so the posteriors coincide.
+    # Both entry points share the same likelihood floor; with these
+    # distances no particle underflows anyway, so the posteriors coincide.
     assert np.allclose(expected, other.weights, atol=1e-9)
     assert distances.shape == (20,)
 
