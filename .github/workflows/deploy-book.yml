@@ -84,6 +84,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      # images/ is gitignored: the PNGs referenced by the chapters are
+      # generated artifacts from notebook execution, not committed. Recover
+      # them from the PNG outputs stored in the notebooks so a fresh checkout
+      # can compile the chapters. The sync script uses only the stdlib.
+      - name: Restore Typst figures from notebook outputs
+        run: python scripts/sync_typ_figures.py
+
       # Pin to the version used locally so a new Typst release cannot change
       # compile results silently. Missing CJK fonts on the runner produce
       # warnings only; exit status still fails on real errors.
