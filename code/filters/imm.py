@@ -116,7 +116,12 @@ class IMMEstimator:
         self.P_post = self.P.copy()
 
     def update(self, z):
-        """Add a new measurement (z) to the Kalman filter. If z is None, nothing is changed."""
+        """Add a new measurement (z) to the filter bank.
+
+        If ``z`` is None, each mode is propagated with its prior state and the
+        mode probabilities become the predicted mixing probabilities
+        ``cbar`` (no measurement update is performed).
+        """
 
         if z is None:
             # Missing measurement: no mode evidence, so propagate the prior
@@ -261,7 +266,10 @@ class MMAEFilterBank:
         self.P_prior = self.P.copy()
 
     def update(self, z, R=None, H=None):
-        """Add a new measurement (z) to the Kalman filter. If z is None, nothing is changed.
+        """Add a new measurement (z) to the filter bank.
+
+        If ``z`` is None, the model probabilities ``p`` are left unchanged and
+        the combined state is recomputed from the predicted mode estimates.
 
         Parameters
         ----------

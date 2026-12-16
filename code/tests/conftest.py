@@ -7,6 +7,10 @@ each fixture that produces randomness constructs an explicit
 
 from __future__ import annotations
 
+import matplotlib as mpl
+
+mpl.use("Agg")
+
 import numpy as np
 import pytest
 

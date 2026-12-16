@@ -76,8 +76,33 @@ jobs:
       - name: Pytest regression suite
         run: pytest -q
 
+  # Compile every Typst chapter. The .typ notes are not part of the MyST
+  # site build, so without this gate a broken chapter (e.g. a call to a
+  # helper removed from lib/) would ship unnoticed.
+  typst:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Pin to the version used locally so a new Typst release cannot change
+      # compile results silently. Missing CJK fonts on the runner produce
+      # warnings only; exit status still fails on real errors.
+      - name: Install Typst
+        uses: typst-community/setup-typst@v5.3.3
+        with:
+          typst-version: 0.15.1
+
+      - name: Compile all chapters
+        run: |
+          mkdir -p "$RUNNER_TEMP/typst-check"
+          for f in *.typ; do
+            echo "::group::Compiling $f"
+            typst compile "$f" "$RUNNER_TEMP/typst-check/${f%.typ}.pdf"
+            echo "::endgroup::"
+          done
+
   deploy-book:
-    needs: [lint, types, test]
+    needs: [lint, types, test, typst]
     runs-on: ubuntu-latest
     permissions:
       pages: write
