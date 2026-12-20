@@ -33,9 +33,10 @@ scripts/              Figure export / verification scripts
 ## Run locally
 
 The toolkit targets **Python 3.14** and is managed with [uv](https://docs.astral.sh/uv/).
-All dependencies — runtime, `book`, `dev`, `sim` — are declared in
-`pyproject.toml` only; there is no `requirements.txt` to keep in
-sync. Run the commands from the repository root:
+Project dependencies — runtime, `book`, `dev`, `sim` — are declared in
+`pyproject.toml` only. Linters (`ruff`, `ty`) live in the system environment and
+are intentionally not project dependencies. Run the commands from the
+repository root:
 
 ```bash
 # 1. Create the pinned environment (marimo-book lives in the dev dependency group)
@@ -51,11 +52,11 @@ open book/_site/index.html       # Windows: start book/_site/index.html
 # 4. Regenerate the notebook figures used by the Typst notes
 uv run python scripts/sync_typ_figures.py
 
-# 5. Run the regression suite and linters
+# 5. Run the regression suite (project env) and linters (system tools)
 uv run pytest
-uv run ruff check code scripts
-uv run ruff format --check code scripts
-uv run ty check --error-on-warning code scripts
+ruff check code scripts
+ruff format --check code scripts
+ty check --error-on-warning code scripts
 ```
 
 Continuous integration mirrors the local workflow — `ruff check`, `ruff format
