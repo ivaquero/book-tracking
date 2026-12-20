@@ -8,8 +8,8 @@ copyright: "2023"
 license: MIT
 repo: https://github.com/ivaquero/book-tracking
 branch: main
-logo: kalman.png
-favicon: kalman.png
+logo: data/kalman.png
+favicon: data/kalman.png
 
 theme:
   palette:
