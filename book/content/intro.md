@@ -6,7 +6,7 @@ reorganized from Richard Labbe's
 [Kalman-and-Bayesian-Filters-in-Python](https://github.com/rlabbe/Kalman-and-Bayesian-Filters-in-Python).
 
 This site is the executable view of the material: the notebook chapters under
-`notebooks/` pair derivations with runnable code. The repository also carries a
+`book/content/` pair derivations with runnable code. The repository also carries a
 Chinese typeset counterpart (`01-参数估计.typ` … `14-交互多模型.typ`,
 `A-雷达数据处理流程.typ`), maintained in the same repository as Typst source.
 

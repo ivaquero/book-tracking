@@ -13,7 +13,7 @@ homepage of the [online book](https://ivaquero.github.io/book-tracking/).
 This file documents the repository itself: the two source views are the
 **Typst notes** (`01-参数估计.typ` … `14-交互多模型.typ`,
 `A-雷达数据处理流程.typ`, Chinese typeset chapters in `lib/`) and the
-**marimo + Python toolkit** (`notebooks/`, `code/` — executable derivations
+**marimo + Python toolkit** (`book/content/`, `code/` — executable derivations
 calling `filters`, `models`, `plots`, `simulators`, `symbols`; published through
 `book/book.yml`).
 
@@ -25,8 +25,7 @@ lib/                  Typst helpers, bibliography and metadata
 slides/               Typst slides
 data/                 CSV data shared by the Typst notes and the notebooks
 images/               Figures included by the Typst chapters
-notebooks/            Tutorial notebooks (marimo `.py` notebooks)
-book/                 marimo-book configuration and published site source
+book/                 marimo-book config and notebook chapters (site source)
 code/                 Python toolkit (`filters`, `models`, `plots`, …)
 scripts/              Figure export / verification scripts
 ```
@@ -110,10 +109,10 @@ directory.
 ## Figures shared with the Typst notes
 
 Most PNGs in the root `images/` directory are produced by the notebooks in
-`notebooks/`, which call the toolkit's
+`book/content/`, which call the toolkit's
 `plots.figures.save_figure("<name>.png")` helper after drawing a figure. The
 helper resolves the repository's `images/` directory from its own location, so
-the write works no matter which directory the Jupyter kernel starts in. File
+the write works no matter which directory the marimo kernel starts in. File
 names match the corresponding `.typ` chapter include
 (`image("images/adkf-cv.png")`).
 
@@ -126,9 +125,9 @@ uv run python scripts/sync_typ_figures.py --check
 uv run python scripts/sync_typ_figures.py
 ```
 
-The check reports every referenced figure (`37` at the time of writing). A
-normal `jupyter-book build --html --execute` already refreshes the figures as a
-side effect of executing the notebooks.
+The check reports every referenced figure (`37` at the time of writing). The
+CI workflow runs this script before compiling the Typst chapters, so a fresh
+checkout can validate all figures without a separate execution step.
 
 ## Toolkit structure
 

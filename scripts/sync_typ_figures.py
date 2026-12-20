@@ -8,7 +8,7 @@ so a fresh checkout must run the notebooks before compiling the chapters.
 This script:
 
 1. scans every ``*.typ`` chapter for ``images/*.png`` references;
-2. scans ``notebooks/*.py`` for ``save_figure`` markers;
+2. scans ``book/content/*.py`` for ``save_figure`` markers;
 3. executes the producing marimo notebooks (which writes the PNGs), then
    validates that every referenced figure exists on disk.
 
@@ -29,7 +29,7 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-NOTEBOOK_DIR = REPO_ROOT / "notebooks"
+NOTEBOOK_DIR = REPO_ROOT / "book" / "content"
 IMAGE_DIR = REPO_ROOT / "images"
 
 TYP_IMAGE_RE = re.compile(r"images/([A-Za-z0-9_.-]+\.png)")

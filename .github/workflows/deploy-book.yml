@@ -1,7 +1,7 @@
 name: deploy-book
 
 # Run this when the main branch changes. The Python toolkit lives in code/,
-# the marimo notebooks in notebooks/, and the published site source in book/.
+# the marimo notebooks in book/content/, and the published site source in book/.
 on:
   push:
     branches:

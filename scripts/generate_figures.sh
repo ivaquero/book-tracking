@@ -1,24 +1,17 @@
 #!/usr/bin/env bash
-# Regenerate every figure that the tutorial notebooks produce.
+# Regenerate Typst figures and build the marimo-book site.
 #
-# The notebooks live in `notebooks/` at the repository root and import the
-# Python packages in `code/`. `jupyter-book build --html --execute`
-# (Jupyter Book 2 / MyST, configured by the root `myst.yml`) runs each notebook
-# top-to-bottom and re-renders the inline outputs. Executed outputs are cached
-# under `_build/execute`, so a second run only re-executes notebooks whose code
-# changed -- delete that directory (or pass `--clean`) to force a full re-run.
-#
-# The Typst chapters (`*.typ`) include figures from `images/`; executing the
-# notebooks writes them through `plots.figures.save_figure`. Verify coverage
-# afterwards with:
-#   uv run python scripts/sync_typ_figures.py --check
+# The marimo notebooks live in `book/content/` and import the Python packages
+# in `code/`. This script:
+#   1. executes the notebooks that produce figures referenced by the Typst
+#      chapters and writes PNGs into `images/` via plots.figures.save_figure;
+#   2. builds the published site from `book/book.yml` into `book/_site`.
 #
 # Usage:
-#   ./scripts/generate_figures.sh              # execute everything, build the site
-#   ./scripts/generate_figures.sh --clean      # drop the execution cache first
+#   ./scripts/generate_figures.sh              # refresh figures, build the site
+#   ./scripts/generate_figures.sh --clean      # drop marimo-book caches first
 #
-# Requires the `book` + `sim` extras from pyproject.toml
-# (jupyter-book>=2, jupyter-server, ipykernel, pandas, PyYAML). Install with:
+# Requires the dependencies from pyproject.toml:
 #   uv sync --all-extras
 
 set -euo pipefail
@@ -26,27 +19,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-if command -v uv >/dev/null 2>&1 && [[ -f "$ROOT/pyproject.toml" ]]; then
-    JUPYTER_BOOK=(uv run --project "$ROOT" --all-extras jupyter-book)
-else
-    JUPYTER_BOOK=(jupyter-book)
-fi
-
-command -v "${JUPYTER_BOOK[0]}" >/dev/null 2>&1 || {
-    echo "[generate_figures] ${JUPYTER_BOOK[0]} not found on PATH. Run: uv sync --all-extras" >&2
-    exit 127
-}
-
+BUILD_ARGS=()
 if [[ "${1:-}" == "--clean" ]]; then
-    echo "[generate_figures] clearing _build/execute"
-    "${JUPYTER_BOOK[@]}" clean --execute
+    BUILD_ARGS+=(--clean)
 fi
 
-# MyST builds the whole project as one site; there is no per-notebook export
-# target, so a single-notebook re-run is not expressible here. The execution
-# cache keeps repeated runs cheap instead.
-echo "[generate_figures] building site with notebook execution from $ROOT"
-"${JUPYTER_BOOK[@]}" build --html --execute
+echo "[generate_figures] regenerating Typst figures"
+uv run python scripts/sync_typ_figures.py
 
-echo "[generate_figures] done. Open _build/html/index.html to review."
-echo "[generate_figures] verify typst figures: uv run python scripts/sync_typ_figures.py --check"
+echo "[generate_figures] building marimo-book site"
+uv run marimo-book build -b book/book.yml -o _site "${BUILD_ARGS[@]}"
+
+echo "[generate_figures] done. Open book/_site/index.html to review."
+echo "[generate_figures] verify coverage: uv run python scripts/sync_typ_figures.py --check"

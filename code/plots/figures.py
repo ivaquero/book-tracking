@@ -3,7 +3,7 @@
 Notebook plotting cells call :func:`save_figure` after drawing a figure; the
 helper resolves the repository root from this package (or the
 ``BLOG_FILTERS_IMAGES_DIR`` environment variable) so it works regardless of the
-kernel's working directory, which for MyST execution is ``notebooks/``.
+kernel's working directory, which for marimo execution is the repository root.
 """
 
 from __future__ import annotations
