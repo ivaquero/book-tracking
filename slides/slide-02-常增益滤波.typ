@@ -148,7 +148,7 @@ $
   #colbreak()
 
   #figure(
-    image("../data/kalman.drawio.png", width: 150%),
+    image("../book/data/kalman.drawio.png", width: 150%),
     caption: none,
   )
 ]
@@ -160,5 +160,5 @@ $
   - Kalman 滤波代码实现
   链接: https://ivaquero.github.io/blog-filters
   #colbreak()
-  #image("../data/tut.png", width: 100%)
+  #image("../book/data/tut.png", width: 100%)
 ]

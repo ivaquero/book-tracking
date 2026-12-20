@@ -23,7 +23,7 @@ calling `filters`, `models`, `plots`, `simulators`, `symbols`; published through
 *.typ                 Typst chapters (source for the Chinese tracking notes)
 lib/                  Typst helpers, bibliography and metadata
 slides/               Typst slides
-data/                 CSV data shared by the Typst notes and the notebooks
+book/data/            CSV data shared by the Typst notes and the notebooks
 images/               Figures included by the Typst chapters
 book/                 marimo-book config and notebook chapters (site source)
 code/                 Python toolkit (`filters`, `models`, `plots`, …)
@@ -86,8 +86,7 @@ in `book/_site/` is published to GitHub Pages.
 
 The Chinese Typst notes at the repository root (`01-参数估计.typ` …
 `14-交互多模型.typ`, `A-雷达数据处理流程.typ`) are the typeset counterpart of
-the same material. Dataset files used by both halves live in the root `data/`
-directory.
+the same material. Dataset files used by both halves live in `book/data/`.
 
 | Typst chapter            | Topic                                                               | Notebook(s)                                   | Toolkit modules                                                                                                                                                            |
 | ------------------------ | ------------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

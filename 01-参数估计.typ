@@ -5,7 +5,7 @@
 
 按照估计所采用的准则，参数估计包括 4 种基本估计，即最大后验估计（MAPE）、最大似然估计（MLE）、最小均方误差估计（MMSE）和最小二乘估计（LSE）。MAPE、MLE 直接源于概率视角，LSE 源于优化视角；MMSE 以最小化条件均方误差为准则，其解为条件均值、需要后验分布，因此兼具两重视角，这里先与 LSE 一并按优化估计器介绍，读时注意其概率含义。四者使用的先决条件各不相同，具体如下表所示
 
-#let param = csv("data/term-estmation.csv")
+#let param = csv("book/data/term-estmation.csv")
 #figure(
   tableq(param, 4),
   caption: "基本估计方法",

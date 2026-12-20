@@ -422,7 +422,7 @@
 == 生词表
 <生词表>
 
-#let data = csv("data/term-radar.csv")
+#let data = csv("book/data/term-radar.csv")
 #figure(
   tableq(data, 4),
   caption: "生词表",
