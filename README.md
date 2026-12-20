@@ -8,8 +8,8 @@ The material is a beginner-friendly tutorial on Kalman-family filters,
 reorganized from Richard Labbe's
 [Kalman-and-Bayesian-Filters-in-Python](https://github.com/rlabbe/Kalman-and-Bayesian-Filters-in-Python).
 
-The reader-facing introduction is [`index.md`](index.md), which is the
-homepage of the [online book](https://ivaquero.github.io/book-tracking/).
+The reader-facing introduction is [`book/content/intro.md`](book/content/intro.md),
+which is the homepage of the [online book](https://ivaquero.github.io/book-tracking/).
 This file documents the repository itself: the two source views are the
 **Typst notes** (`01-参数估计.typ` … `14-交互多模型.typ`,
 `A-雷达数据处理流程.typ`, Chinese typeset chapters in `lib/`) and the
