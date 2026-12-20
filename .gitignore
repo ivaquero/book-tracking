@@ -1,0 +1,74 @@
+# Allow files with an extension (and traverse directories); ignore the rest.
+*
+!*.*
+!*/
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Python environments and tool caches
+.venv/
+venv/
+env/
+.uv/
+.hatch/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyrefly_cache/
+*.egg-info/
+.eggs/
+
+# Distribution / build artifacts
+build/
+dist/
+*.so
+
+# Jupyter
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/*
+
+# Jupyter Book / MyST build output
+_build/
+
+# Test / coverage
+.coverage
+.coverage.*
+htmlcov/
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+Icon
+
+# macOS resource forks
+.AppleDouble
+.LSOverride
+._*
+
+# Editors
+.vscode/
+.workbuddy/
+.idea/
+*.swp
+*.lock
+!uv.lock
+
+# marimo-book build output
+_site/
+_site_src/
+.marimo_book_cache/
+__marimo__
+
+# custom
+.probe
+.tmp
+articles
+images
+
+*.bkp
+*.pdf
+test.*

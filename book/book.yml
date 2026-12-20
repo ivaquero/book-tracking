@@ -1,0 +1,48 @@
+# marimo-book configuration. Build from the repository root with:
+#   uv run marimo-book build -b book/book.yml -o book/_site
+title: A Tutorial for Kalman Filters
+description: Reproducible notes on Kalman-family filters and target tracking.
+authors:
+  - name: ivaquero
+copyright: "2023"
+license: MIT
+repo: https://github.com/ivaquero/book-tracking
+branch: main
+logo: kalman.png
+favicon: kalman.png
+
+theme:
+  palette:
+    primary: "#1976D2"
+    accent: "#FF9800"
+
+launch_buttons:
+  molab: false
+  github: true
+  download: true
+
+dependencies:
+  mode: env
+
+defaults:
+  mode: static
+  hide_first_code_cell: true
+  suppress_warnings: true
+
+toc:
+  - file: content/intro.md
+    title: Tracking
+  - section: Filter Implementation
+    children:
+      - file: content/filters-bayes.py
+      - file: content/filters-kf-basic.py
+      - file: content/filters-kf-design.py
+      - file: content/filters-ghk.py
+      - file: content/filters-kf-plus.py
+      - file: content/filters-smoothers.py
+      - file: content/filters-pf.py
+  - section: Real Scenario Simulation
+    children:
+      - file: content/filters-maneuver.py
+      - file: content/filters-task-tracking.py
+      - file: content/filters-task-fusion.py

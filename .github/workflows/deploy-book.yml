@@ -1,0 +1,195 @@
+name: deploy-book
+
+# Run this when the main branch changes. The Python toolkit lives in code/,
+# the marimo notebooks in notebooks/, and the published site source in book/.
+on:
+  push:
+    branches:
+      - master
+      - main
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --all-extras
+
+      - name: Ruff check
+        # TODO(phase-3): include notebooks once RNG/unpacked-variable cleanup lands
+        run: uv run ruff check code scripts
+
+      - name: Ruff format check
+        run: uv run ruff format --check code scripts
+
+  types:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --all-extras
+
+      - name: ty check
+        # Every diagnostic is an error: the pyproject.toml [tool.ty.rules]
+        # block already promotes the interesting codes to error level.
+        run: uv run ty check --error-on-warning code scripts
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --all-extras
+
+      - name: Pytest regression suite
+        run: uv run pytest -q
+
+  # Compile every Typst chapter. The PNGs are gitignored, so execute the
+  # producing marimo notebooks first; save_figure() writes them into images/.
+  typst:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --all-extras
+
+      - name: Regenerate Typst figures from marimo notebooks
+        run: uv run python scripts/sync_typ_figures.py
+
+      - name: Install Typst
+        uses: typst-community/setup-typst@v5.3.3
+        with:
+          typst-version: 0.15.1
+
+      - name: Compile all chapters
+        run: |
+          mkdir -p "$RUNNER_TEMP/typst-check"
+          for f in *.typ; do
+            echo "::group::Compiling $f"
+            typst compile "$f" "$RUNNER_TEMP/typst-check/${f%.typ}.pdf"
+            echo "::endgroup::"
+          done
+
+  deploy-book:
+    needs: [lint, types, test, typst]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --all-extras
+
+      # The site is built from book/book.yml. Notebooks are re-executed by
+      # marimo-book, so the published chapters contain real cell outputs.
+      - name: Build the book
+        run: |
+          uv run marimo-book check -b book/book.yml
+          uv run marimo-book build -b book/book.yml -o _site
+          # Fail fast: a dry build would otherwise surface far downstream as
+          # "tar: book/_site: Cannot open" inside upload-pages-artifact.
+          if [ ! -f book/_site/index.html ]; then
+            echo "::error::marimo-book produced no book/_site/index.html"
+            exit 1
+          fi
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: "./book/_site"
+
+      # Workaround for actions/deploy-pages#451: the artifact service can lag
+      # behind the upload, so the first lookup may return "Found 0 artifact(s)".
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - name: Wait before retrying deploy
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 5
+
+      - name: Deploy to GitHub Pages (retry 1)
+        id: deployment_retry_1
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - name: Wait before retrying deploy
+        if: steps.deployment_retry_1.outcome == 'failure'
+        run: sleep 20
+
+      - name: Deploy to GitHub Pages (retry 2)
+        id: deployment_retry_2
+        if: steps.deployment_retry_1.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - name: Wait before retrying deploy
+        if: steps.deployment_retry_2.outcome == 'failure'
+        run: sleep 60
+
+      - name: Deploy to GitHub Pages (retry 3)
+        id: deployment_retry_3
+        if: steps.deployment_retry_2.outcome == 'failure'
+        uses: actions/deploy-pages@v5
