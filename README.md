@@ -251,11 +251,12 @@ it. That shows up in three places.
   `numpy.random.Generator` (`rng=`) resolved through `filters._typing.resolve_rng`.
   The legacy `seed=` keyword is retired; pass `rng=np.random.default_rng(seed)`
   at the call site to pin reproducibility bit-for-bit.
-- **Notebook variables follow marimo's scoping.** In `book/content/*.py` a
-  leading underscore marks a cell-local temporary (`_xs`, `_ax`, `_rng`);
-  variables shared between cells (cell parameters, cell returns, cross-cell
-  references) never start with `_`. `scripts/check_notebooks.py` enforces this
-  rule in CI; its public variables are the notebook's non-private namespace.
+- **Notebook variables never use a leading underscore.** In `book/content/*.py`
+  every variable — including cell-local scratch names — is plainly named;
+  cell-local duplicates are disambiguated with numeric suffixes (`ax_1`,
+  `xs_2`, `rng_3`). Only the `_` placeholder (unused unpacked values and loop
+  counters) and dunders (`__generated_with`, `__name__`) are exempt.
+  `scripts/check_notebooks.py` enforces the rule in CI.
 
 Every module is a plain Python package (no `sys.path` hacks) so you can
 `uv sync` or `pip install -e .` and import

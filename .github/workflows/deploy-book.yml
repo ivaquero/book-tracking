@@ -29,8 +29,8 @@ jobs:
         run: ruff format --check code scripts book
 
       - name: Notebook naming check
-        # Shared notebook variables (cell parameters, cell returns, cross-cell
-        # references) must not use marimo's private leading-underscore prefix.
+        # Notebook variables (including cell-local scratch names) must not
+        # start with an underscore; only '_' and dunder names are exempt.
         run: python scripts/check_notebooks.py
 
   types:

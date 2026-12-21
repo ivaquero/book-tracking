@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Enforce the underscore naming rule for the marimo notebooks.
+"""Enforce the variable-naming rule for the marimo notebooks.
 
-In a marimo notebook, a variable shared between cells (cell parameter, cell
-return value, cross-cell reference) is part of the notebook's public
-namespace. A single leading underscore marks a private, cell-local temporary
-(see ``marimo._ast.variables.is_local``). Mixing the two conventions is
-confusing and breaks marimo's reactivity, so:
-
-    non-private variables in the notebooks must not start with an underscore.
+Every variable in ``book/content/*.py`` is a non-private notebook variable and
+must be named without a leading underscore (for example ``ax_1``, not ``_ax``),
+including cell-local scratch variables defined inside a cell. Only the ``_``
+placeholder (unused unpacked values and loop counters) and dunder names
+(``__name__``, marimo's ``__generated_with``) are exempt; the cell function
+name ``_`` is part of marimo's serialization format.
 
 This checker parses ``book/content/*.py`` with the standard library only, so
 it can run without installing the project environment:
@@ -20,14 +19,16 @@ from __future__ import annotations
 
 import argparse
 import ast
-import builtins
 import sys
 from pathlib import Path
 from typing import NamedTuple
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOK_DIR = REPO_ROOT / "book" / "content"
-BUILTINS = frozenset(dir(builtins))
+REASON = (
+    "notebook variable names must not start with '_' "
+    "(only '_' and dunder names are exempt)"
+)
 
 
 class Violation(NamedTuple):
@@ -52,298 +53,81 @@ def _is_marimo_cell(node: ast.stmt) -> bool:
     return False
 
 
-def _is_underscore_name(name: str) -> bool:
-    """Flag leading underscores while exempting dunder protocol names."""
-    return name.startswith("_") and not (name.startswith("__") and name.endswith("__"))
+def _is_offending(name: str) -> bool:
+    """Flag leading underscores while exempting ``_`` and dunder names."""
+    if not name.startswith("_") or name == "_":
+        return False
+    return not (name.startswith("__") and name.endswith("__"))
 
 
-def _argument_names(arguments: ast.arguments) -> list[str]:
-    names = [arg.arg for arg in arguments.posonlyargs]
-    names += [arg.arg for arg in arguments.args]
-    names += [arg.arg for arg in arguments.kwonlyargs]
-    if arguments.vararg is not None:
-        names.append(arguments.vararg.arg)
-    if arguments.kwarg is not None:
-        names.append(arguments.kwarg.arg)
-    return names
+class _CellNames(ast.NodeVisitor):
+    """Collect offending variable names in a cell, in order of appearance.
 
-
-class _CellBindings(ast.NodeVisitor):
-    """Collect cell-scope bindings and names exported via ``return``."""
+    Attribute names (``obj._field``) and keyword argument names
+    (``call(_flag=True)``) are not variables and are therefore ignored.
+    """
 
     def __init__(self) -> None:
-        self.bound: set[str] = set()
-        self.exported: dict[str, int] = {}
+        self.names: dict[str, int] = {}
+
+    def _add(self, name: str | None, line: int) -> None:
+        if name is not None and _is_offending(name):
+            self.names.setdefault(name, line)
+
+    def visit_Name(self, node: ast.Name) -> None:
+        self._add(node.id, node.lineno)
+
+    def visit_arg(self, node: ast.arg) -> None:
+        self._add(node.arg, node.lineno)
+        self.generic_visit(node)
+
+    def _visit_definition(
+        self, node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
+    ) -> None:
+        self._add(node.name, node.lineno)
+        self.generic_visit(node)
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
-        self.bound.add(node.name)
+        self._visit_definition(node)
 
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
-        self.bound.add(node.name)
+        self._visit_definition(node)
 
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
-        self.bound.add(node.name)
-
-    def visit_Lambda(self, node: ast.Lambda) -> None:
-        return
+        self._visit_definition(node)
 
     def visit_Import(self, node: ast.Import) -> None:
         for alias in node.names:
-            self.bound.add(alias.asname or alias.name.split(".")[0])
+            bound = alias.asname or alias.name.split(".")[0]
+            self._add(bound, alias.lineno)
 
     def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
         for alias in node.names:
-            if alias.name != "*":
-                self.bound.add(alias.asname or alias.name)
-
-    def visit_Name(self, node: ast.Name) -> None:
-        if isinstance(node.ctx, ast.Store):
-            self.bound.add(node.id)
+            bound = alias.asname or alias.name
+            self._add(bound, alias.lineno)
 
     def visit_Global(self, node: ast.Global) -> None:
-        self.bound.update(node.names)
+        for name in node.names:
+            self._add(name, node.lineno)
 
     def visit_Nonlocal(self, node: ast.Nonlocal) -> None:
-        self.bound.update(node.names)
+        for name in node.names:
+            self._add(name, node.lineno)
 
     def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
-        if node.name is not None:
-            self.bound.add(node.name)
+        self._add(node.name, node.lineno)
         self.generic_visit(node)
 
     def visit_MatchAs(self, node: ast.MatchAs) -> None:
-        if node.name is not None:
-            self.bound.add(node.name)
+        self._add(node.name, node.lineno)
         self.generic_visit(node)
 
     def visit_MatchStar(self, node: ast.MatchStar) -> None:
-        if node.name is not None:
-            self.bound.add(node.name)
+        self._add(node.name, node.lineno)
 
     def visit_MatchMapping(self, node: ast.MatchMapping) -> None:
-        if node.rest is not None:
-            self.bound.add(node.rest)
+        self._add(node.rest, node.lineno)
         self.generic_visit(node)
-
-    def _visit_comprehension_outer(
-        self, node: ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp
-    ) -> None:
-        # Comprehension targets are scoped to the comprehension; only the
-        # outermost iterable runs in the enclosing (cell) scope.
-        self.visit(node.generators[0].iter)
-
-    def visit_ListComp(self, node: ast.ListComp) -> None:
-        self._visit_comprehension_outer(node)
-
-    def visit_SetComp(self, node: ast.SetComp) -> None:
-        self._visit_comprehension_outer(node)
-
-    def visit_DictComp(self, node: ast.DictComp) -> None:
-        self._visit_comprehension_outer(node)
-
-    def visit_GeneratorExp(self, node: ast.GeneratorExp) -> None:
-        self._visit_comprehension_outer(node)
-
-    def visit_Return(self, node: ast.Return) -> None:
-        value = node.value
-        if isinstance(value, ast.Name):
-            self.exported.setdefault(value.id, node.lineno)
-        elif isinstance(value, (ast.Tuple, ast.List)):
-            for element in value.elts:
-                if isinstance(element, ast.Name):
-                    self.exported.setdefault(element.id, node.lineno)
-        self.generic_visit(node)
-
-
-class _Scope:
-    """Lexical scope chain used to resolve references inside one cell."""
-
-    def __init__(
-        self, parent: _Scope | None = None, names: set[str] | None = None
-    ) -> None:
-        self.parent = parent
-        self.bound: set[str] = set(names or ())
-
-    def resolves(self, name: str) -> bool:
-        scope: _Scope | None = self
-        while scope is not None:
-            if name in scope.bound:
-                return True
-            scope = scope.parent
-        return False
-
-
-class _FreeReferences(ast.NodeVisitor):
-    """Collect names loaded in a cell that are not bound anywhere in it."""
-
-    def __init__(self, cell_names: set[str]) -> None:
-        self.cell_names = cell_names
-        self.scope = _Scope(names=cell_names)
-        self.free: dict[str, int] = {}
-
-    def _push(self, names: set[str] | None = None) -> None:
-        self.scope = _Scope(parent=self.scope, names=names)
-
-    def _pop(self) -> None:
-        assert self.scope.parent is not None
-        self.scope = self.scope.parent
-
-    def _visit_defaults(self, arguments: ast.arguments) -> None:
-        for default in arguments.defaults:
-            self.visit(default)
-        for default in arguments.kw_defaults:
-            if default is not None:
-                self.visit(default)
-        for arg in (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs):
-            if arg.annotation is not None:
-                self.visit(arg.annotation)
-        if arguments.vararg is not None and arguments.vararg.annotation is not None:
-            self.visit(arguments.vararg.annotation)
-        if arguments.kwarg is not None and arguments.kwarg.annotation is not None:
-            self.visit(arguments.kwarg.annotation)
-
-    def _visit_function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
-        for decorator in node.decorator_list:
-            self.visit(decorator)
-        self._visit_defaults(node.args)
-        if node.returns is not None:
-            self.visit(node.returns)
-        self._push(set(_argument_names(node.args)))
-        for stmt in node.body:
-            self.visit(stmt)
-        self._pop()
-
-    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
-        self._visit_function(node)
-
-    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
-        self._visit_function(node)
-
-    def visit_Lambda(self, node: ast.Lambda) -> None:
-        self._visit_defaults(node.args)
-        self._push(set(_argument_names(node.args)))
-        self.visit(node.body)
-        self._pop()
-
-    def visit_ClassDef(self, node: ast.ClassDef) -> None:
-        for decorator in node.decorator_list:
-            self.visit(decorator)
-        for base in node.bases:
-            self.visit(base)
-        for keyword in node.keywords:
-            self.visit(keyword.value)
-        self._push()
-        for stmt in node.body:
-            self.visit(stmt)
-        self._pop()
-
-    def _visit_comprehension(
-        self,
-        node: ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp,
-        elements: list[ast.expr],
-    ) -> None:
-        generators = node.generators
-        self.visit(generators[0].iter)
-        self._push()
-        self.visit(generators[0].target)
-        for condition in generators[0].ifs:
-            self.visit(condition)
-        for generator in generators[1:]:
-            self.visit(generator.iter)
-            self.visit(generator.target)
-            for condition in generator.ifs:
-                self.visit(condition)
-        for element in elements:
-            self.visit(element)
-        self._pop()
-
-    def visit_ListComp(self, node: ast.ListComp) -> None:
-        self._visit_comprehension(node, [node.elt])
-
-    def visit_SetComp(self, node: ast.SetComp) -> None:
-        self._visit_comprehension(node, [node.elt])
-
-    def visit_DictComp(self, node: ast.DictComp) -> None:
-        self._visit_comprehension(node, [node.key, node.value])
-
-    def visit_GeneratorExp(self, node: ast.GeneratorExp) -> None:
-        self._visit_comprehension(node, [node.elt])
-
-    def visit_Name(self, node: ast.Name) -> None:
-        if isinstance(node.ctx, ast.Store):
-            self.scope.bound.add(node.id)
-        elif isinstance(node.ctx, ast.Load):
-            self._reference(node.id, node.lineno)
-
-    def _reference(self, name: str, line: int) -> None:
-        if self.scope.resolves(name) or name in BUILTINS:
-            return
-        self.free.setdefault(name, line)
-
-    def visit_Global(self, node: ast.Global) -> None:
-        self.scope.bound.update(node.names)
-
-    def visit_Nonlocal(self, node: ast.Nonlocal) -> None:
-        self.scope.bound.update(node.names)
-
-    def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
-        if node.name is not None:
-            self.scope.bound.add(node.name)
-        self.generic_visit(node)
-
-    def visit_MatchAs(self, node: ast.MatchAs) -> None:
-        if node.name is not None:
-            self.scope.bound.add(node.name)
-        self.generic_visit(node)
-
-    def visit_MatchStar(self, node: ast.MatchStar) -> None:
-        if node.name is not None:
-            self.scope.bound.add(node.name)
-
-    def visit_MatchMapping(self, node: ast.MatchMapping) -> None:
-        if node.rest is not None:
-            self.scope.bound.add(node.rest)
-        self.generic_visit(node)
-
-
-def _cell_violations(
-    path: Path,
-    cell: ast.FunctionDef,
-    bindings: _CellBindings,
-    references: _FreeReferences,
-) -> list[Violation]:
-    """Return every naming violation found in a single cell."""
-    violations = [
-        Violation(
-            path,
-            cell.lineno,
-            name,
-            "cell parameter is a shared variable; non-private variables must not start with '_'",
-        )
-        for name in _argument_names(cell.args)
-        if _is_underscore_name(name)
-    ]
-    violations.extend(
-        Violation(
-            path,
-            line,
-            name,
-            "variable is returned to other cells; non-private variables must not start with '_'",
-        )
-        for name, line in bindings.exported.items()
-        if _is_underscore_name(name)
-    )
-    violations.extend(
-        Violation(
-            path,
-            line,
-            name,
-            "variable is referenced across cells; non-private variables must not start with '_'",
-        )
-        for name, line in references.free.items()
-        if _is_underscore_name(name)
-    )
-    return violations
 
 
 def analyze_notebook(path: Path) -> tuple[int, list[Violation]]:
@@ -361,14 +145,12 @@ def analyze_notebook(path: Path) -> tuple[int, list[Violation]]:
 
     violations: list[Violation] = []
     for cell in cells:
-        bindings = _CellBindings()
-        bindings.bound.update(_argument_names(cell.args))
-        for stmt in cell.body:
-            bindings.visit(stmt)
-        references = _FreeReferences(bindings.bound)
-        for stmt in cell.body:
-            references.visit(stmt)
-        violations.extend(_cell_violations(path, cell, bindings, references))
+        collector = _CellNames()
+        collector.visit(cell)
+        violations.extend(
+            Violation(path, line, name, REASON)
+            for name, line in collector.names.items()
+        )
     return len(cells), violations
 
 

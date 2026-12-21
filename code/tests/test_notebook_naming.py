@@ -44,89 +44,105 @@ def test_project_notebooks_pass() -> None:
     assert violations == []
 
 
-def test_exported_underscore_name_is_rejected(tmp_path: Path) -> None:
-    path = _write_notebook(
-        tmp_path,
-        """\
+@pytest.mark.parametrize(
+    ("cells", "expected"),
+    [
+        (
+            """\
 @app.cell
-def _():
-    import numpy as np
-
+def _(np):
+    _ax = np.zeros(3)
     return (np,)
-
-
+""",
+            ["_ax"],
+        ),
+        (
+            """\
 @app.cell
 def _(np):
     _xs = np.arange(3)
     return (_xs,)
 """,
-    )
-
-    _, violations = checker.analyze_notebook(path)
-
-    assert [(v.name, v.line) for v in violations] == [("_xs", 17)]
-    assert "returned to other cells" in violations[0].reason
-
-
-def test_underscore_cell_parameter_is_rejected(tmp_path: Path) -> None:
-    path = _write_notebook(
-        tmp_path,
-        """\
+            ["_xs"],
+        ),
+        (
+            """\
 @app.cell
 def _(_shared):
     print(_shared)
 """,
-    )
+            ["_shared"],
+        ),
+        (
+            """\
+@app.cell
+def _(np):
+    def _fx(x):
+        return x
+
+    return (np,)
+""",
+            ["_fx"],
+        ),
+    ],
+)
+def test_leading_underscore_variables_are_rejected(
+    tmp_path: Path, cells: str, expected: list[str]
+) -> None:
+    path = _write_notebook(tmp_path, cells)
 
     _, violations = checker.analyze_notebook(path)
 
-    assert [v.name for v in violations] == ["_shared"]
-    assert "cell parameter" in violations[0].reason
+    assert [violation.name for violation in violations] == expected
+    assert all(
+        "must not start with '_'" in violation.reason for violation in violations
+    )
 
 
-def test_cross_cell_underscore_reference_is_rejected(tmp_path: Path) -> None:
+def test_placeholder_and_dunder_names_are_allowed(tmp_path: Path) -> None:
     path = _write_notebook(
         tmp_path,
         """\
 @app.cell
 def _(np):
-    _z = np.arange(3)
-    return (_z,)
-
-
-@app.cell
-def _(np):
-    ys = _z + 1
-    return (ys,)
+    _, ax = np.subplots()
+    values = [x for x in range(3)]
+    for _ in range(2):
+        values.append(1)
+    first, _ = (1, 2)
+    return (ax, values)
 """,
     )
 
     _, violations = checker.analyze_notebook(path)
 
-    assert [(v.name, v.line) for v in violations] == [("_z", 10), ("_z", 15)]
-    assert "returned to other cells" in violations[0].reason
-    assert "referenced across cells" in violations[1].reason
+    assert violations == []
 
 
-def test_cell_local_underscore_names_are_allowed(tmp_path: Path) -> None:
+def test_attributes_and_keyword_names_are_not_variables(tmp_path: Path) -> None:
     path = _write_notebook(
         tmp_path,
         """\
 @app.cell
-def _(np):
-    _tmp = np.arange(3)
+def _(obj):
+    result = obj._helper(_flag=True)
+    return (result,)
+""",
+    )
 
-    def _helper(values):
-        return [v * 2 for v in values]
+    _, violations = checker.analyze_notebook(path)
 
-    zs = _helper(_tmp)
-    return (zs,)
+    assert violations == []
 
 
+def test_trailing_underscore_is_allowed(tmp_path: Path) -> None:
+    path = _write_notebook(
+        tmp_path,
+        """\
 @app.cell
-def _(zs):
-    total = sum(zs)
-    print(total)
+def _():
+    range_ = 1
+    return (range_,)
 """,
     )
 
@@ -166,8 +182,7 @@ def test_main_accepts_compliant_notebook(tmp_path: Path, capsys) -> None:
         """\
 @app.cell
 def _():
-    _scratch = 1
-    value = _scratch + 1
+    value = 1
     return (value,)
 """,
     )
