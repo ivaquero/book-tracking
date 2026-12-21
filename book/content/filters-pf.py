@@ -44,26 +44,33 @@ def _(mo):
 
 @app.cell
 def _(np, plot_pf, plt, robot):
-    _, _ax = plt.subplots(figsize=(8, 4))
-    _run = robot.simulate_robot_pf(num_particles=5000, rng=np.random.default_rng(2))
-    plot_pf.plot_robot_pf(_ax, _run)
-    _ax.set(xlim=(0, 20), ylim=(0, 20))
+    _, ax_1 = plt.subplots(figsize=(8, 4))
+    run_1 = robot.simulate_robot_pf(num_particles=5000, rng=np.random.default_rng(2))
+    plot_pf.plot_robot_pf(ax_1, run_1)
+    ax_1.set(xlim=(0, 20), ylim=(0, 20))
 
 
 @app.cell
 def _(np, plot_pf, plt, robot):
-    _, _ax = plt.subplots(figsize=(8, 4))
-    _run = robot.simulate_robot_pf(num_particles=5000, iters=8, keep_particles=True, rng=np.random.default_rng(2))
-    plot_pf.plot_robot_pf(_ax, _run, show_particles=True)
-    _ax.set(xlim=(0, 8), ylim=(0, 8))
+    _, ax_2 = plt.subplots(figsize=(8, 4))
+    run_2 = robot.simulate_robot_pf(
+        num_particles=5000, iters=8, keep_particles=True, rng=np.random.default_rng(2)
+    )
+    plot_pf.plot_robot_pf(ax_2, run_2, show_particles=True)
+    ax_2.set(xlim=(0, 8), ylim=(0, 8))
 
 
 @app.cell
 def _(np, plot_pf, plt, robot):
-    _, _ax = plt.subplots(figsize=(8, 4))
-    _run = robot.simulate_robot_pf(num_particles=5000, keep_particles=True, initial_state=(1, 1, np.pi / 4), rng=np.random.default_rng(6))
-    plot_pf.plot_robot_pf(_ax, _run, show_particles=True)
-    _ax.set(xlim=(0, 20), ylim=(0, 20))
+    _, ax_3 = plt.subplots(figsize=(8, 4))
+    run_3 = robot.simulate_robot_pf(
+        num_particles=5000,
+        keep_particles=True,
+        initial_state=(1, 1, np.pi / 4),
+        rng=np.random.default_rng(6),
+    )
+    plot_pf.plot_robot_pf(ax_3, run_3, show_particles=True)
+    ax_3.set(xlim=(0, 20), ylim=(0, 20))
 
 
 @app.cell(hide_code=True)
@@ -85,23 +92,23 @@ def _(np, plot_pf, save_figure):
 
 @app.cell
 def _(a, np, plot_pf, save_figure):
-    _rng = np.random.default_rng(9)
-    plot_pf.show_resample_residual(a, figsize=(6, 1.5), rng=_rng)
-    save_figure('resample_residual.png')
+    rng_1 = np.random.default_rng(9)
+    plot_pf.show_resample_residual(a, figsize=(6, 1.5), rng=rng_1)
+    save_figure("resample_residual.png")
 
 
 @app.cell
 def _(a, np, plot_pf, save_figure):
-    _rng = np.random.default_rng(10)
-    plot_pf.show_resample_stratified(a, figsize=(6, 1.5), rng=_rng)
-    save_figure('resample_stratified.png')
+    rng_2 = np.random.default_rng(10)
+    plot_pf.show_resample_stratified(a, figsize=(6, 1.5), rng=rng_2)
+    save_figure("resample_stratified.png")
 
 
 @app.cell
 def _(a, np, plot_pf, save_figure):
-    _rng = np.random.default_rng(11)
-    plot_pf.show_resample_systematic(a, figsize=(6, 1.5), rng=_rng)
-    save_figure('resample_systematic.png')
+    rng_3 = np.random.default_rng(11)
+    plot_pf.show_resample_systematic(a, figsize=(6, 1.5), rng=rng_3)
+    save_figure("resample_systematic.png")
 
 
 if __name__ == "__main__":

@@ -44,31 +44,31 @@ def _(mo):
 
 @app.cell
 def _(np, plot_smoother, plt, save_figure):
-    _rng = np.random.default_rng(4)
-    _, _ax = plt.subplots(figsize=(8, 4))
-    plot_smoother.plot_rts(_ax, 7.0, rng=_rng)
-    save_figure('smoother-rts.png')
+    rng_1 = np.random.default_rng(4)
+    _, ax_1 = plt.subplots(figsize=(8, 4))
+    plot_smoother.plot_rts(ax_1, 7.0, rng=rng_1)
+    save_figure("smoother-rts.png")
 
 
 @app.cell
 def _(np, plot_smoother, plt):
-    _rng = np.random.default_rng(5)
-    _, _ax = plt.subplots(figsize=(8, 4))
-    plot_smoother.plot_rts(_ax, 1.0, rng=_rng)
+    rng_2 = np.random.default_rng(5)
+    _, ax_2 = plt.subplots(figsize=(8, 4))
+    plot_smoother.plot_rts(ax_2, 1.0, rng=rng_2)
 
 
 @app.cell
 def _(np, plot_smoother, plt):
-    _rng = np.random.default_rng(6)
-    _, _ax = plt.subplots(figsize=(8, 4))
-    plot_smoother.plot_rts(_ax, R=7.0, Q=0.1, rng=_rng)
+    rng_3 = np.random.default_rng(6)
+    _, ax_3 = plt.subplots(figsize=(8, 4))
+    plot_smoother.plot_rts(ax_3, R=7.0, Q=0.1, rng=rng_3)
 
 
 @app.cell
 def _(np, plot_smoother, plt):
-    _rng = np.random.default_rng(7)
-    _, _ax = plt.subplots(figsize=(8, 4))
-    plot_smoother.plot_rts(_ax, 7.0, show_velocity=True, rng=_rng)
+    rng_4 = np.random.default_rng(7)
+    _, ax_4 = plt.subplots(figsize=(8, 4))
+    plot_smoother.plot_rts(ax_4, 7.0, show_velocity=True, rng=rng_4)
 
 
 @app.cell(hide_code=True)
@@ -80,7 +80,7 @@ def _(mo):
 
 @app.cell
 def _(kalman, np, plt, save_figure, smoothers):
-    _rng = np.random.default_rng(9)
+    rng_5 = np.random.default_rng(9)
     fls = smoothers.FixedLagSmoother(dim_x=2, dim_z=1, N=8)
     fls.x = np.array([0.0, 0.5])
     fls.F = np.array([[1.0, 1.0], [0.0, 1.0]])
@@ -95,23 +95,22 @@ def _(kalman, np, plt, save_figure, smoothers):
     kf.P *= 200
     kf.R *= 5.0
     kf.Q *= 0.001
-    N = 4
     nom = np.array([t / 2.0 for t in range(40)])
-    zs = np.array([t + _rng.standard_normal() * 5.1 for t in nom])  # size of lag
+    zs = np.array([t + rng_5.standard_normal() * 5.1 for t in nom])  # size of lag
     for z in zs:
         fls.smooth(z)
     kf_x, _, _, _ = kf.batch_filter(zs)
     x_smooth = np.array(fls.xSmooth)[:, 0]
     fls_res = np.abs(x_smooth - nom)
     kf_res = np.abs(kf_x[:, 0] - nom)
-    _, _ax = plt.subplots(figsize=(8, 4))
-    _ax.plot(zs, 'o', alpha=0.5, label='zs')
-    _ax.plot(x_smooth, label='FLS')
-    _ax.plot(kf_x[:, 0], label='KF', ls='--')
-    _ax.legend(loc=4)
-    print(f'standard deviation fixed-lag: {np.mean(fls_res):.3f}')
-    print(f'standard deviation kalman: {np.mean(kf_res):.3f}')
-    save_figure('smoother-fls.png')
+    _, ax_5 = plt.subplots(figsize=(8, 4))
+    ax_5.plot(zs, "o", alpha=0.5, label="zs")
+    ax_5.plot(x_smooth, label="FLS")
+    ax_5.plot(kf_x[:, 0], label="KF", ls="--")
+    ax_5.legend(loc=4)
+    print(f"standard deviation fixed-lag: {np.mean(fls_res):.3f}")
+    print(f"standard deviation kalman: {np.mean(kf_res):.3f}")
+    save_figure("smoother-fls.png")
 
 
 if __name__ == "__main__":

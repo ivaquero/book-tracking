@@ -54,13 +54,15 @@ uv run python scripts/sync_typ_figures.py
 
 # 5. Run the regression suite (project env) and linters (system tools)
 uv run pytest
-ruff check code scripts
-ruff format --check code scripts
+ruff check code scripts book
+ruff format --check code scripts book
 ty check --error-on-warning code scripts
+python scripts/check_notebooks.py
 ```
 
 Continuous integration mirrors the local workflow — `ruff check`, `ruff format
---check`, `ty check --error-on-warning`, `pytest`, Typst chapter compilation,
+--check`, `ty check --error-on-warning`, the notebook naming check
+(`scripts/check_notebooks.py`), `pytest`, Typst chapter compilation,
 and finally `marimo-book build` — and runs on every push. The generated site
 in `book/_site/` is published to GitHub Pages.
 
@@ -249,6 +251,11 @@ it. That shows up in three places.
   `numpy.random.Generator` (`rng=`) resolved through `filters._typing.resolve_rng`.
   The legacy `seed=` keyword is retired; pass `rng=np.random.default_rng(seed)`
   at the call site to pin reproducibility bit-for-bit.
+- **Notebook variables follow marimo's scoping.** In `book/content/*.py` a
+  leading underscore marks a cell-local temporary (`_xs`, `_ax`, `_rng`);
+  variables shared between cells (cell parameters, cell returns, cross-cell
+  references) never start with `_`. `scripts/check_notebooks.py` enforces this
+  rule in CI; its public variables are the notebook's non-private namespace.
 
 Every module is a plain Python package (no `sys.path` hacks) so you can
 `uv sync` or `pip install -e .` and import

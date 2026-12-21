@@ -118,6 +118,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
+"book/content/*" = ["ANN", "B018"]
 "code/filters/*" = [
   "ANN",
 ]
